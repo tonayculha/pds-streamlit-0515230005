@@ -1,0 +1,23 @@
+# Virtual environments
+.venv/
+venv/
+env/
+.env/
+
+# Raw Kaggle source files (excluded; cleaned dataset lives in data/petfinder_cats.csv)
+raw_data/
+
+# Python caches & compiled bytecode
+__pycache__/
+*.py[cod]
+*.pyc
+*$py.class
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# macOS system files
+.DS_Store
+
+# Assignment instructions & local PDFs
+*.pdf
