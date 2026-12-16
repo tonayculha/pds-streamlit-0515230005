@@ -1,13 +1,13 @@
 """PetFinder.my Cat Adoption Speed Classifier — Streamlit Application.
 
 Programming for Data Science Term Project.
-Walks through a complete, leakage-free classification workflow:
+Native multipage workflow using st.navigation(..., position="top"):
 1. Overview
 2. Visualizations
 3. Pre-processing (including Scale Check & Leakage Prevention)
 4. Feature Importance
 5. Model (Random Forest inside a scikit-learn Pipeline)
-6. Make a Prediction
+6. Prediction
 """
 
 from pathlib import Path
@@ -21,7 +21,6 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import streamlit as st
-import streamlit.components.v1 as components
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
@@ -39,10 +38,10 @@ matplotlib.use("Agg")
 st.set_page_config(
     page_title="Cat Adoption Speed Classifier",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
-# Targeted editorial spacing & zero-height scroll-iframe collapse
+# Clean editorial padding with safe bottom clearance for floating Cloud chrome
 st.markdown(
     """
 <style>
@@ -51,21 +50,7 @@ st.markdown(
     padding-bottom: 5.5rem;
     padding-right: 2.5rem;
 }
-[data-testid="stSidebar"] [data-testid="stBaseButton-primary"],
-[data-testid="stSidebar"] [data-testid="stBaseButton-tertiary"] {
-    justify-content: flex-start;
-    text-align: left;
-}
-div[data-testid="stElementContainer"]:has(iframe[height="0"]) {
-    height: 0 !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    line-height: 0 !important;
-}
 </style>
-<div id="app-top-anchor"></div>
 """,
     unsafe_allow_html=True,
 )
@@ -97,7 +82,7 @@ STEPS: List[str] = [
     "Pre-processing",
     "Feature Importance",
     "Model",
-    "Make a Prediction",
+    "Prediction",
 ]
 STEP_HINTS: Dict[str, str] = {
     "Overview": "Context, schema & class balance",
@@ -105,7 +90,7 @@ STEP_HINTS: Dict[str, str] = {
     "Pre-processing": "Audit, correlations, encoding & scale check",
     "Feature Importance": "Training-only ranking & Top-8 check",
     "Model": "Leakage-free Random Forest evaluation",
-    "Make a Prediction": "Live cat listing adoption forecast",
+    "Prediction": "Live cat listing adoption forecast",
 }
 
 # HearthCode Ember Light palette (extracted from hearth-theme ember-light.json
@@ -282,7 +267,7 @@ def train_and_evaluate(path_str: str) -> Dict[str, object]:
     )
     report_df = pd.DataFrame(report_dict).T
 
-    # Step 3: Extract aligned Before & After training sample rows (Step 3 preview)
+    # Step 3: Extract aligned Before & After training sample rows (Pre-processing preview)
     preprocessor = full_pipeline.named_steps["preprocessor"]
     X_train_encoded = preprocessor.transform(X_train)
     encoded_feature_names = list(preprocessor.get_feature_names_out())
@@ -350,68 +335,33 @@ def train_and_evaluate(path_str: str) -> Dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# Navigation & Bulletproof Scroll-to-Top Helpers
+# Load Cached Data & Single Source of Truth for Evaluation Metrics
 # ---------------------------------------------------------------------------
-def _set_step(step_idx: int) -> None:
-    """Switch active workflow step by index and queue scroll-to-top on rerun."""
-    clamped = max(0, min(step_idx, len(STEPS) - 1))
-    st.session_state["active_step_idx"] = clamped
-    st.session_state["scroll_nonce"] = st.session_state.get("scroll_nonce", 0) + 1
-    st.session_state["pending_scroll_top"] = True
+df = load_data(str(DATA_PATH))
+eval_results = train_and_evaluate(str(DATA_PATH))
+
+test_acc: float = eval_results["accuracy"]
+test_err: float = eval_results["error_rate"]
+majority_base: float = eval_results["baseline"]
+baseline_lift_pp: float = eval_results["baseline_lift_pp"]
+minority_share_pct: float = (1.0 - majority_base) * 100.0
 
 
-def _run_pending_scroll_to_top() -> None:
-    """Force Streamlit's viewport to (0, 0) once after any step transition."""
-    if not st.session_state.get("pending_scroll_top", False):
-        return
-    nonce = st.session_state.get("scroll_nonce", 0)
-    st.session_state["pending_scroll_top"] = False
-    components.html(
-        f"""
-        <!-- nonce:{nonce} -->
-        <script>
-        (function() {{
-            function scrollToTop() {{
-                try {{
-                    const win = window.parent;
-                    const doc = win.document;
-                    const anchor = doc.getElementById("app-top-anchor");
-                    if (anchor && typeof anchor.scrollIntoView === "function") {{
-                        anchor.scrollIntoView({{ block: "start", behavior: "instant" }});
-                    }}
-                    win.scrollTo({{ top: 0, left: 0, behavior: "instant" }});
-                    if (doc.documentElement) doc.documentElement.scrollTop = 0;
-                    if (doc.body) doc.body.scrollTop = 0;
-                    const selectors = [
-                        '[data-testid="stMain"]',
-                        '[data-testid="stAppViewContainer"]',
-                        'section.main',
-                        '.main'
-                    ];
-                    selectors.forEach(function(sel) {{
-                        const el = doc.querySelector(sel);
-                        if (el) {{
-                            el.scrollTop = 0;
-                            if (typeof el.scrollTo === "function") {{
-                                el.scrollTo({{ top: 0, left: 0, behavior: "instant" }});
-                            }}
-                        }}
-                    }});
-                }} catch (e) {{}}
-            }}
-            window.requestAnimationFrame(scrollToTop);
-            setTimeout(scrollToTop, 0);
-            setTimeout(scrollToTop, 120);
-            setTimeout(scrollToTop, 280);
-        }})();
-        </script>
-        """,
-        height=0,
+# ---------------------------------------------------------------------------
+# Shared Editorial Header & Native Multipage Footer
+# ---------------------------------------------------------------------------
+def _render_page_header(step_idx: int) -> None:
+    """Render the consistent top step eyebrow and main title."""
+    step_title = STEPS[step_idx]
+    st.caption(
+        f"Step {step_idx + 1} of {len(STEPS)} · {step_title} — "
+        f"{df.shape[0]:,} cats · {len(FEATURE_COLS)} predictors · 80/20 stratified split"
     )
+    st.title("PetFinder.my Cat Adoption Speed Classification")
 
 
 def _render_step_footer(step_idx: int) -> None:
-    """Render a clean bottom-of-section Previous / Next navigation bar."""
+    """Render bottom Previous / Next controls using native st.switch_page."""
     st.divider()
     with st.container(border=True):
         nav_prev, nav_mid, nav_next = st.columns(
@@ -420,14 +370,13 @@ def _render_step_footer(step_idx: int) -> None:
         with nav_prev:
             if step_idx > 0:
                 prev_step = STEPS[step_idx - 1]
-                st.button(
+                if st.button(
                     f"← Previous: {prev_step}",
                     key=f"footer_prev_{step_idx}",
                     type="secondary",
                     width="stretch",
-                    on_click=_set_step,
-                    args=(step_idx - 1,),
-                )
+                ):
+                    st.switch_page(PAGES[step_idx - 1])
             else:
                 st.caption("Start of workflow")
 
@@ -451,27 +400,25 @@ def _render_step_footer(step_idx: int) -> None:
         with nav_next:
             if step_idx < len(STEPS) - 1:
                 next_step = STEPS[step_idx + 1]
-                st.button(
+                if st.button(
                     f"Next: {next_step} →",
                     key=f"footer_next_{step_idx}",
                     type="primary",
                     width="stretch",
-                    on_click=_set_step,
-                    args=(step_idx + 1,),
-                )
+                ):
+                    st.switch_page(PAGES[step_idx + 1])
             else:
-                st.button(
+                if st.button(
                     "Back to Overview ↺",
                     key=f"footer_reset_{step_idx}",
                     type="secondary",
                     width="stretch",
-                    on_click=_set_step,
-                    args=(0,),
-                )
+                ):
+                    st.switch_page(PAGES[0])
 
 
 # ---------------------------------------------------------------------------
-# Step 2 Dynamic Interpretations & Isolated @st.fragment Sections
+# Visualizations Dynamic Interpretations & Isolated @st.fragment Sections
 # ---------------------------------------------------------------------------
 def _scatter_explanation(
     data: pd.DataFrame, x_col: str, y_col: str, clip_outliers: bool
@@ -792,7 +739,7 @@ def _render_boxplot_section(data: pd.DataFrame) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Step 6 Isolated Interactive Prediction Fragment & Quick Presets
+# Prediction Isolated Interactive Fragment & Quick Presets
 # ---------------------------------------------------------------------------
 def _get_default_profile(data: pd.DataFrame) -> Dict[str, object]:
     """Build median/mode default listing values from the cleaned cat dataset."""
@@ -844,7 +791,7 @@ SLOW_PRESET_PROFILE: Dict[str, object] = {
 
 
 def _apply_prediction_profile(profile: Dict[str, object], label: str) -> None:
-    """Populate all 14 Step 6 form inputs in session state for 1-click comparison."""
+    """Populate all 14 Prediction form inputs in session state for 1-click comparison."""
     for col in FEATURE_COLS:
         st.session_state[f"pred_{col}"] = profile[col]
     st.session_state["pred_profile_label"] = label
@@ -854,7 +801,7 @@ def _apply_prediction_profile(profile: Dict[str, object], label: str) -> None:
 def _render_prediction_workspace(
     data: pd.DataFrame, results: Dict[str, object]
 ) -> None:
-    """Isolated Step 6 fragment with 1-click presets, compact form, and top-right live result."""
+    """Isolated Prediction fragment with 1-click presets, compact form, and top-right live result."""
     default_profile = _get_default_profile(data)
     for col in FEATURE_COLS:
         key = f"pred_{col}"
@@ -1086,73 +1033,11 @@ def _render_prediction_workspace(
 
 
 # ---------------------------------------------------------------------------
-# Load Data & Single Source of Truth for Cached Evaluation Metrics
+# Six Native Multipage Callables (Registered with st.navigation)
 # ---------------------------------------------------------------------------
-df = load_data(str(DATA_PATH))
-eval_results = train_and_evaluate(str(DATA_PATH))
-
-test_acc: float = eval_results["accuracy"]
-test_err: float = eval_results["error_rate"]
-majority_base: float = eval_results["baseline"]
-baseline_lift_pp: float = eval_results["baseline_lift_pp"]
-minority_share_pct: float = (1.0 - majority_base) * 100.0
-
-if (
-    "active_step_idx" not in st.session_state
-    or not isinstance(st.session_state["active_step_idx"], int)
-    or not (0 <= st.session_state["active_step_idx"] < len(STEPS))
-):
-    st.session_state["active_step_idx"] = 0
-
-active_idx: int = st.session_state["active_step_idx"]
-active_step: str = STEPS[active_idx]
-
-# ---------------------------------------------------------------------------
-# Sidebar — Interactive Step Navigation & Compact Persistent Model Summary
-# ---------------------------------------------------------------------------
-with st.sidebar:
-    st.subheader("Cat Adoption Classifier")
-    st.caption("PetFinder.my · Programming for Data Science")
-
-    st.markdown("**Workflow Steps**")
-    for idx, step_name in enumerate(STEPS):
-        st.button(
-            f"{idx + 1}. {step_name}",
-            key=f"sb_nav_{idx}",
-            type="primary" if idx == active_idx else "tertiary",
-            width="stretch",
-            on_click=_set_step,
-            args=(idx,),
-        )
-
-    st.divider()
-    with st.container(border=True):
-        st.markdown("**Model Summary**")
-        st.caption("RandomForestClassifier · 200 trees · 80/20")
-        st.metric(
-            "Test Accuracy",
-            f"{test_acc * 100:.2f}%",
-            delta=f"+{baseline_lift_pp:.2f} pp vs baseline",
-        )
-        st.metric("Test Error Rate", f"{test_err * 100:.2f}%")
-        st.caption(
-            f"Majority baseline: {majority_base * 100:.2f}% · "
-            f"Train {eval_results['train_rows']:,} / Test {eval_results['test_rows']:,}"
-        )
-
-# ---------------------------------------------------------------------------
-# Clean Single-Line Editorial Header & Step Eyebrow (Above the Fold)
-# ---------------------------------------------------------------------------
-st.caption(
-    f"Step {active_idx + 1} of {len(STEPS)} · {active_step} — "
-    f"{df.shape[0]:,} cats · {len(FEATURE_COLS)} predictors · 80/20 stratified split"
-)
-st.title("PetFinder.my Cat Adoption Speed Classification")
-
-# ===========================================================================
-# STEP 1 - OVERVIEW
-# ===========================================================================
-if active_idx == 0:
+def render_overview() -> None:
+    """Page 1 — Data Overview."""
+    _render_page_header(0)
     st.markdown(
         f"**Dataset:** PetFinder.my Adoption Prediction — Cat Subset · "
         f"[Kaggle Source]({SOURCE_URL})"
@@ -1271,10 +1156,10 @@ photos, complete vaccination/sterilization records, and targeted promotion for o
 
     _render_step_footer(0)
 
-# ===========================================================================
-# STEP 2 - VISUALIZATIONS (Isolated @st.fragment Charts)
-# ===========================================================================
-elif active_idx == 1:
+
+def render_visualizations() -> None:
+    """Page 2 — Exploratory Data Visualizations (Isolated @st.fragment Charts)."""
+    _render_page_header(1)
     st.markdown(
         "Explore numeric relationships, distribution skewness, and target-class separation. "
         "Each chart updates independently without reloading the rest of the page."
@@ -1288,10 +1173,10 @@ elif active_idx == 1:
 
     _render_step_footer(1)
 
-# ===========================================================================
-# STEP 3 - PRE-PROCESSING
-# ===========================================================================
-elif active_idx == 2:
+
+def render_preprocessing() -> None:
+    """Page 3 — Data Pre-processing, Scale Check & Leakage Safeguards."""
+    _render_page_header(2)
     with st.container(border=True):
         st.markdown(
             f"**Data Leakage Safeguard:** Exploratory views below justify each pre-processing "
@@ -1519,10 +1404,10 @@ Random Forest **invariant to monotonic feature scaling**.
 
     _render_step_footer(2)
 
-# ===========================================================================
-# STEP 4 - FEATURE IMPORTANCE
-# ===========================================================================
-elif active_idx == 3:
+
+def render_feature_importance() -> None:
+    """Page 4 — Training-Only Feature Importance & Feature Selection."""
+    _render_page_header(3)
     st.markdown(
         "**Method:** Random Forest Gini Feature Importance (`feature_importances_`, `random_state=42`), "
         "computed strictly on `X_train, y_train`. Because the dataset combines 5 skewed numeric variables "
@@ -1647,10 +1532,10 @@ elif active_idx == 3:
 
     _render_step_footer(3)
 
-# ===========================================================================
-# STEP 5 - MODEL
-# ===========================================================================
-elif active_idx == 4:
+
+def render_model() -> None:
+    """Page 5 — Leakage-Free Classification Model Evaluation."""
+    _render_page_header(4)
     mod_col, perf_col = st.columns([1.3, 1])
     with mod_col:
         with st.container(border=True):
@@ -1750,10 +1635,10 @@ elif active_idx == 4:
 
     _render_step_footer(4)
 
-# ===========================================================================
-# STEP 6 - MAKE A PREDICTION (Isolated @st.fragment Workspace)
-# ===========================================================================
-elif active_idx == 5:
+
+def render_prediction() -> None:
+    """Page 6 — Live Interactive Prediction Interface (Isolated @st.fragment)."""
+    _render_page_header(5)
     st.markdown(
         "Compare quick preset cat profiles in one click or customize any listing attribute below "
         "to run the exact training-fitted scikit-learn `Pipeline`."
@@ -1763,5 +1648,44 @@ elif active_idx == 5:
 
     _render_step_footer(5)
 
-# Execute zero-height scroll-to-top once whenever a step transition occurred
-_run_pending_scroll_to_top()
+
+# ---------------------------------------------------------------------------
+# Minimal Sidebar (Persistent Model Summary Only — Navigation Lives in Top Bar)
+# ---------------------------------------------------------------------------
+with st.sidebar:
+    st.subheader("Cat Adoption Classifier")
+    st.caption("PetFinder.my · Programming for Data Science")
+
+    with st.container(border=True):
+        st.markdown("**Model Summary**")
+        st.caption("RandomForestClassifier · 200 trees · 80/20")
+        st.metric(
+            "Test Accuracy",
+            f"{test_acc * 100:.2f}%",
+            delta=f"+{baseline_lift_pp:.2f} pp vs baseline",
+        )
+        st.metric("Test Error Rate", f"{test_err * 100:.2f}%")
+        st.caption(
+            f"Majority baseline: {majority_base * 100:.2f}% · "
+            f"Train {eval_results['train_rows']:,} / Test {eval_results['test_rows']:,}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Native Sticky Top Multipage Navigation
+# ---------------------------------------------------------------------------
+PAGES = [
+    st.Page(render_overview, title="Overview", url_path="overview", default=True),
+    st.Page(render_visualizations, title="Visualizations", url_path="visualizations"),
+    st.Page(render_preprocessing, title="Pre-processing", url_path="pre-processing"),
+    st.Page(
+        render_feature_importance,
+        title="Feature Importance",
+        url_path="feature-importance",
+    ),
+    st.Page(render_model, title="Model", url_path="model"),
+    st.Page(render_prediction, title="Prediction", url_path="prediction"),
+]
+
+pg = st.navigation(PAGES, position="top")
+pg.run()
