@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Dict, List
 
 import matplotlib
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Patch
 import matplotlib.pyplot as plt
 import numpy as np
@@ -60,13 +61,34 @@ CATEGORICAL_COLS: List[str] = [
 FEATURE_COLS: List[str] = NUMERIC_COLS + CATEGORICAL_COLS
 TARGET_COL = "AdoptedWithin30Days"
 
+# HearthCode Ember Light palette (extracted from hearth-theme ember-light.json
+# and NotefunColors.emberLight) matching .streamlit/config.toml
+HEARTH_PAPER = "#FAF5EF"       # Warm alabaster paper (app backgroundColor)
+HEARTH_SURFACE = "#F5ECE0"     # Elevated warm parchment plot face
+HEARTH_PARCHMENT = "#ECDFCD"   # Warm secondary surface / sidebar
+HEARTH_BORDER = "#D0C4B3"      # Subtle parchment border & gridlines
+HEARTH_INK = "#30261B"         # Primary espresso ink
+HEARTH_MUTED = "#5A5045"       # Secondary muted brown-gray ink
+HEARTH_EMBER = "#A85120"       # Primary burnt ember accent (statusBar.background)
+HEARTH_OCHRE = "#BA7239"       # Warm amber/ochre accent (editorWarning.foreground)
+HEARTH_TERRACOTTA = "#B04935"  # Terracotta rust (editorError.foreground)
+HEARTH_SLATE = "#4C7688"       # Deep slate teal (button.background / accentPrimary)
+HEARTH_SAGE = "#6A7D58"        # Moss sage green (gitDecoration.addedResourceForeground)
+
 CLASS_FAST = "Fast (<=30 Days)"
 CLASS_SLOW = "Slow / Not Adopted (>30 Days)"
 CLASS_ORDER = [CLASS_FAST, CLASS_SLOW]
 CLASS_PALETTE = {
-    CLASS_FAST: "#2E8B57",  # SeaGreen
-    CLASS_SLOW: "#D95F02",  # Dark Orange
+    CLASS_FAST: HEARTH_SLATE,  # #4C7688 — HearthCode Ember Light slate teal
+    CLASS_SLOW: HEARTH_EMBER,  # #A85120 — HearthCode Ember Light burnt ember
 }
+
+HEARTH_DIVERGING_CMAP = LinearSegmentedColormap.from_list(
+    "hearth_ember_diverging", [HEARTH_SLATE, HEARTH_PAPER, HEARTH_EMBER]
+)
+HEARTH_SEQUENTIAL_CMAP = LinearSegmentedColormap.from_list(
+    "hearth_ember_seq", [HEARTH_SURFACE, "#E6C7A8", HEARTH_OCHRE, HEARTH_EMBER]
+)
 
 NUMERIC_UNITS: Dict[str, str] = {
     "Age": "Age (months)",
@@ -76,7 +98,24 @@ NUMERIC_UNITS: Dict[str, str] = {
     "Quantity": "Number of Cats in Listing",
 }
 
-sns.set_theme(style="whitegrid", context="notebook")
+sns.set_theme(
+    style="whitegrid",
+    context="notebook",
+    rc={
+        "figure.facecolor": HEARTH_PAPER,
+        "axes.facecolor": HEARTH_SURFACE,
+        "axes.edgecolor": HEARTH_BORDER,
+        "axes.labelcolor": HEARTH_INK,
+        "axes.titlecolor": HEARTH_INK,
+        "text.color": HEARTH_INK,
+        "xtick.color": HEARTH_MUTED,
+        "ytick.color": HEARTH_MUTED,
+        "grid.color": HEARTH_BORDER,
+        "grid.alpha": 0.65,
+        "legend.facecolor": HEARTH_PAPER,
+        "legend.edgecolor": HEARTH_BORDER,
+    },
+)
 
 
 # ---------------------------------------------------------------------------
@@ -561,7 +600,7 @@ vaccination/sterilization records, or featuring older cats in campaigns—where 
             target_counts.values,
             color=[CLASS_PALETTE[c] for c in CLASS_ORDER],
             width=0.55,
-            edgecolor="#222222",
+            edgecolor=HEARTH_INK,
             linewidth=0.7,
         )
         for bar, cnt, pct in zip(bars, target_counts.values, target_pcts.values):
@@ -698,23 +737,23 @@ with tab2:
             plot_series,
             bins=bins_count,
             kde=show_kde and plot_series.nunique() > 5,
-            color="#3B7EA1",
-            edgecolor="white",
-            alpha=0.82,
+            color=HEARTH_SLATE,
+            edgecolor=HEARTH_PAPER,
+            alpha=0.84,
             ax=ax,
         )
         full_mean = float(hist_series.mean())
         full_median = float(hist_series.median())
         ax.axvline(
             full_median,
-            color="#D95F02",
+            color=HEARTH_EMBER,
             linestyle="--",
             linewidth=2,
             label=f"Median = {full_median:.1f}",
         )
         ax.axvline(
             full_mean,
-            color="#2E8B57",
+            color=HEARTH_SAGE,
             linestyle="-",
             linewidth=2,
             label=f"Mean = {full_mean:.2f}",
@@ -854,12 +893,13 @@ with tab3:
             corr_matrix,
             annot=True,
             fmt=".3f",
-            cmap="coolwarm",
+            cmap=HEARTH_DIVERGING_CMAP,
             vmin=-1.0,
             vmax=1.0,
             center=0.0,
             square=True,
             linewidths=0.6,
+            linecolor=HEARTH_PAPER,
             cbar_kws={"shrink": 0.85, "label": "Pearson r"},
             ax=ax,
         )
@@ -948,12 +988,12 @@ with tab3:
 
     with disc_c2:
         fig, ax = plt.subplots(figsize=(6.8, 4.0))
-        bar_colors = ["#2E8B57", "#5A9E6F", "#E08E45", "#D95F02"]
+        bar_colors = [HEARTH_SLATE, HEARTH_SAGE, HEARTH_OCHRE, HEARTH_EMBER]
         bars = ax.bar(
             stage_df["LifeStage"],
             stage_df["Fast Adoption Rate (%)"],
             color=bar_colors,
-            edgecolor="#222222",
+            edgecolor=HEARTH_INK,
             linewidth=0.7,
             width=0.55,
         )
@@ -971,7 +1011,7 @@ with tab3:
             )
         ax.axhline(
             majority_base * 100,
-            color="#444444",
+            color=HEARTH_MUTED,
             linestyle="--",
             linewidth=1.3,
             label=f"Overall Fast Rate ({majority_base * 100:.1f}%)",
@@ -1047,13 +1087,13 @@ predictor for interpretability.
         fig, ax = plt.subplots(figsize=(7.5, 5.2))
         plot_fi = agg_fi_df.sort_values("Importance", ascending=True)
         bar_palette = [
-            "#2E8B57" if t == "Numeric" else "#3B7EA1" for t in plot_fi["Type"]
+            HEARTH_EMBER if t == "Numeric" else HEARTH_SLATE for t in plot_fi["Type"]
         ]
         bars = ax.barh(
             plot_fi["Original Feature"],
             plot_fi["Importance"],
             color=bar_palette,
-            edgecolor="#222222",
+            edgecolor=HEARTH_INK,
             linewidth=0.5,
         )
         for bar, val in zip(bars, plot_fi["Importance"]):
@@ -1076,8 +1116,8 @@ predictor for interpretability.
         # Clean legend for Numeric vs Categorical color coding
         ax.legend(
             handles=[
-                Patch(facecolor="#2E8B57", edgecolor="#222222", label="Numeric Predictor"),
-                Patch(facecolor="#3B7EA1", edgecolor="#222222", label="Categorical Predictor (OHE Sum)"),
+                Patch(facecolor=HEARTH_EMBER, edgecolor=HEARTH_INK, label="Numeric Predictor"),
+                Patch(facecolor=HEARTH_SLATE, edgecolor=HEARTH_INK, label="Categorical Predictor (OHE Sum)"),
             ],
             loc="lower right",
             frameon=True,
@@ -1231,9 +1271,10 @@ rather than an artificially inflated score.
             artifacts["cm_df"],
             annot=True,
             fmt="d",
-            cmap="Blues",
+            cmap=HEARTH_SEQUENTIAL_CMAP,
             cbar=False,
             linewidths=0.8,
+            linecolor=HEARTH_PAPER,
             annot_kws={"size": 12, "weight": "bold"},
             ax=ax,
         )
@@ -1451,7 +1492,7 @@ with tab6:
                 probs_ordered[::-1],
                 color=[CLASS_PALETTE[c] for c in CLASS_ORDER[::-1]],
                 height=0.5,
-                edgecolor="#222222",
+                edgecolor=HEARTH_INK,
                 linewidth=0.6,
             )
             for bar, p_pct in zip(bars, probs_ordered[::-1]):
