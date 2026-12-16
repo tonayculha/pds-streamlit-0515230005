@@ -41,7 +41,7 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------------------------
-# Constants & Styling
+# Constants & HearthCode Ember Light Styling
 # ---------------------------------------------------------------------------
 DATA_PATH = Path("data/petfinder_cats.csv")
 SOURCE_URL = "https://www.kaggle.com/c/petfinder-adoption-prediction"
@@ -63,17 +63,15 @@ TARGET_COL = "AdoptedWithin30Days"
 
 # HearthCode Ember Light palette (extracted from hearth-theme ember-light.json
 # and NotefunColors.emberLight) matching .streamlit/config.toml
-HEARTH_PAPER = "#FAF5EF"       # Warm alabaster paper (app backgroundColor)
-HEARTH_SURFACE = "#F5ECE0"     # Elevated warm parchment plot face
-HEARTH_PARCHMENT = "#ECDFCD"   # Warm secondary surface / sidebar
-HEARTH_BORDER = "#D0C4B3"      # Subtle parchment border & gridlines
-HEARTH_INK = "#30261B"         # Primary espresso ink
-HEARTH_MUTED = "#5A5045"       # Secondary muted brown-gray ink
-HEARTH_EMBER = "#A85120"       # Primary burnt ember accent (statusBar.background)
-HEARTH_OCHRE = "#BA7239"       # Warm amber/ochre accent (editorWarning.foreground)
-HEARTH_TERRACOTTA = "#B04935"  # Terracotta rust (editorError.foreground)
-HEARTH_SLATE = "#4C7688"       # Deep slate teal (button.background / accentPrimary)
-HEARTH_SAGE = "#6A7D58"        # Moss sage green (gitDecoration.addedResourceForeground)
+HEARTH_PAPER = "#FAF5EF"    # Warm alabaster paper (app backgroundColor)
+HEARTH_SURFACE = "#F5ECE0"  # Elevated warm parchment plot face
+HEARTH_BORDER = "#D0C4B3"   # Subtle parchment border & gridlines
+HEARTH_INK = "#30261B"      # Primary espresso ink
+HEARTH_MUTED = "#5A5045"    # Secondary muted brown-gray ink
+HEARTH_EMBER = "#A85120"    # Primary burnt ember accent (statusBar.background)
+HEARTH_OCHRE = "#BA7239"    # Warm amber/ochre accent (editorWarning.foreground)
+HEARTH_SLATE = "#4C7688"    # Deep slate teal (button.background / accentPrimary)
+HEARTH_SAGE = "#6A7D58"     # Moss sage green (gitDecoration.addedResourceForeground)
 
 CLASS_FAST = "Fast (<=30 Days)"
 CLASS_SLOW = "Slow / Not Adopted (>30 Days)"
@@ -105,15 +103,25 @@ sns.set_theme(
         "figure.facecolor": HEARTH_PAPER,
         "axes.facecolor": HEARTH_SURFACE,
         "axes.edgecolor": HEARTH_BORDER,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
         "axes.labelcolor": HEARTH_INK,
         "axes.titlecolor": HEARTH_INK,
+        "axes.titlesize": 11.5,
+        "axes.titleweight": "semibold",
+        "axes.titlepad": 10,
+        "axes.labelsize": 10,
         "text.color": HEARTH_INK,
         "xtick.color": HEARTH_MUTED,
         "ytick.color": HEARTH_MUTED,
+        "xtick.labelsize": 9,
+        "ytick.labelsize": 9,
         "grid.color": HEARTH_BORDER,
-        "grid.alpha": 0.65,
+        "grid.alpha": 0.55,
         "legend.facecolor": HEARTH_PAPER,
         "legend.edgecolor": HEARTH_BORDER,
+        "legend.fontsize": 9,
+        "legend.title_fontsize": 9.5,
     },
 )
 
@@ -225,10 +233,11 @@ def train_and_evaluate(path_str: str) -> Dict[str, object]:
     )
     report_df = pd.DataFrame(report_dict).T
 
-    # Step 3: Extract OneHotEncoded training matrix info (for Tab 3 Before vs After)
+    # Step 3: Extract aligned Before & After training sample rows (Tab 3 preview)
     preprocessor = full_pipeline.named_steps["preprocessor"]
     X_train_encoded = preprocessor.transform(X_train)
     encoded_feature_names = list(preprocessor.get_feature_names_out())
+    raw_train_preview_df = X_train.head(5).reset_index(drop=True)
     encoded_preview_df = pd.DataFrame(
         X_train_encoded[:5], columns=encoded_feature_names
     )
@@ -281,6 +290,7 @@ def train_and_evaluate(path_str: str) -> Dict[str, object]:
         "cm_df": cm_df,
         "report_df": report_df,
         "encoded_shape": X_train_encoded.shape,
+        "raw_train_preview_df": raw_train_preview_df,
         "encoded_preview_df": encoded_preview_df,
         "encoded_fi_df": encoded_fi_df,
         "agg_fi_df": agg_fi_df,
@@ -414,7 +424,7 @@ def _boxplot_explanation(df: pd.DataFrame, col: str, clip_outliers: bool) -> str
             f"Fast-adopted listings have a slightly higher spread and mean (median = **{f_med:.0f}**, "
             f"mean = **{f_mean:.2f}**, IQR = {f_iqr:.0f}) than slow/unadopted listings (median = **{s_med:.0f}**, "
             f"mean = **{s_mean:.2f}**, IQR = {s_iqr:.0f}). Even moderate differences in photo completeness "
-            f"provide strong non-linear split signals in Random Forest trees (ranked #1 in Tab 4)."
+            f"provide strong non-linear split signals in Random Forest trees (ranked #1 in Feature Importance)."
         )
     return (
         f"This box plot compares **{NUMERIC_UNITS[col]}** across `{CLASS_FAST}` and `{CLASS_SLOW}`.{zoom_text} "
@@ -437,63 +447,62 @@ test_err: float = artifacts["test_error"]
 majority_base: float = artifacts["full_majority_baseline"]
 
 # ---------------------------------------------------------------------------
-# Sidebar — Navigation Guide & Persistent Model Performance Card
+# Sidebar — Compact Persistent Model Summary & Low-Height Workflow Guide
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.title("Cat Adoption Speed Classifier")
-    st.caption("Programming for Data Science — Classification Term Project")
+    st.subheader("Cat Adoption Classifier")
+    st.caption("PetFinder.my · Programming for Data Science")
 
-    st.markdown("### Workflow Guide")
+    with st.container(border=True):
+        st.markdown("**Model Summary**")
+        st.caption("RandomForestClassifier · 200 trees · 80/20")
+        st.metric(
+            "Test Accuracy",
+            f"{test_acc * 100:.2f}%",
+            delta=f"+{(test_acc - majority_base) * 100:.2f} pp vs baseline",
+        )
+        st.metric("Test Error Rate", f"{test_err * 100:.2f}%")
+        st.caption(
+            f"Majority baseline: {majority_base * 100:.2f}% · "
+            f"Train {artifacts['train_rows']:,} / Test {artifacts['test_rows']:,}"
+        )
+
+    st.markdown("**Workflow**")
     st.markdown(
         """
-1. **Data Overview** — Context, schema & target balance
-2. **Data Visualization** — Distributions, relationships & class gaps
-3. **Data Pre-processing** — Audit, correlations, encoding & scale check
-4. **Feature Importance** — Training-only ranking & Top-8 check
-5. **Classification Model** — Leakage-free Random Forest evaluation
-6. **Make a Prediction** — Live cat listing adoption forecast
+1. Overview — Context & balance
+2. Visualizations — Distributions
+3. Pre-processing — Audit & scale
+4. Feature Importance — Train rank
+5. Model — Leakage-free RF
+6. Prediction — Live forecast
 """
-    )
-
-    st.divider()
-    st.markdown("### Model Performance Card")
-    st.markdown(
-        """
-- **Algorithm:** `RandomForestClassifier` (200 trees)
-- **Split:** 80/20 Stratified (`random_state=42`)
-- **Train / Test:** `5,488` / `1,373` cats
-"""
-    )
-    sb_col1, sb_col2 = st.columns(2)
-    sb_col1.metric("Test Accuracy", f"{test_acc * 100:.2f}%")
-    sb_col2.metric("Test Error Rate", f"{test_err * 100:.2f}%")
-    st.metric(
-        "Majority-Class Baseline",
-        f"{majority_base * 100:.2f}%",
-        delta=f"+{(test_acc - majority_base) * 100:.2f} pp vs baseline",
     )
     st.caption(
-        "All preprocessing (`SimpleImputer`, `OneHotEncoder`) is fitted strictly on the "
-        "training split inside a single scikit-learn `Pipeline` (zero data leakage)."
+        "All imputers and encoders fit strictly on `X_train` inside one scikit-learn `Pipeline`."
     )
 
 # ---------------------------------------------------------------------------
-# Main Header & 6 Required Tabs
+# Main Header & 6 Clean Tabs
 # ---------------------------------------------------------------------------
 st.title("PetFinder.my Cat Adoption Speed Classification")
 st.markdown(
-    "An interactive, leakage-free machine learning workflow predicting whether a rescued cat "
-    "will be adopted within 30 days on **PetFinder.my**."
+    "A leakage-free machine learning workflow predicting whether a rescued cat "
+    "listing is adopted within 30 days on **PetFinder.my**."
+)
+st.caption(
+    f"{df.shape[0]:,} cats · {len(FEATURE_COLS)} predictors (5 numeric, 9 categorical) · "
+    f"80/20 stratified split"
 )
 
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
     [
-        "Tab 1 - Data Overview",
-        "Tab 2 - Data Visualization",
-        "Tab 3 - Data Pre-processing",
-        "Tab 4 - Feature Importance & Selection",
-        "Tab 5 - Classification Model",
-        "Tab 6 - Make a Prediction",
+        "Overview",
+        "Visualizations",
+        "Pre-processing",
+        "Feature Importance",
+        "Model",
+        "Prediction",
     ]
 )
 
@@ -506,52 +515,49 @@ with tab1:
         f"**Dataset Source:** [PetFinder.my Adoption Prediction (Kaggle)]({SOURCE_URL})"
     )
 
-    st.subheader("Why This Problem Matters Today")
-    st.markdown(
-        """
-Animal shelters and rescue groups operate under tight space, funding, and volunteer capacity.
-When cats remain unadopted for more than a month, shelter crowding rises, veterinary costs accumulate,
-and fewer stray or abandoned animals can be rescued.
-
-Predicting whether a cat listing will be adopted within 30 days helps **animal shelters, rescue
-volunteers, and online adoption platforms** proactively identify cats at higher risk of long stays.
-Shelters can then focus targeted interventions—such as taking higher-quality photos, updating
-vaccination/sterilization records, or featuring older cats in campaigns—where they make the biggest difference.
-"""
-    )
-
-    st.subheader("Dataset Structure: Rows, Target & Predictors")
-    col_desc1, col_desc2 = st.columns(2)
-    with col_desc1:
-        st.markdown(
-            """
-- **What each row represents:** One individual cat or cat-group adoption listing published on
-  PetFinder.my in Malaysia (filtered to cats only via `Type == 2` from the original dataset).
-- **Binary Target (`AdoptedWithin30Days`):**
-  - `"Fast (<=30 Days)"` — original `AdoptionSpeed` in `{0, 1, 2}`
-  - `"Slow / Not Adopted (>30 Days)"` — original `AdoptionSpeed` in `{3, 4}`
-  - *(Original `AdoptionSpeed` was removed during data preparation so it can never leak as a predictor.)*
-"""
-        )
-    with col_desc2:
-        st.markdown(
-            """
-- **5 Numeric Predictors:** `Age` (months), `Fee` (MYR), `PhotoAmt`, `VideoAmt`, `Quantity`
-- **9 Categorical Predictors:** `Breed1` (Top 8 cat breeds + `"Other"`), `Color1` (7 colors),
-  `Gender`, `MaturitySize`, `FurLength`, `Vaccinated`, `Dewormed`, `Sterilized`, `Health`
-"""
-        )
-
+    # Surface 4 clean KPI metrics immediately at top of Overview
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Rows (Listings)", f"{df.shape[0]:,}")
-    m2.metric("Total Columns", f"{df.shape[1]}")
-    m3.metric("Predictive Features", f"{len(FEATURE_COLS)} (5 num / 9 cat)")
-    m4.metric("Literal Missing (NaN)", f"{int(df.isna().sum().sum())}")
+    m2.metric("Columns", f"{df.shape[1]}")
+    m3.metric("Predictors", f"{len(FEATURE_COLS)}")
+    m4.metric("Literal NaNs", f"{int(df.isna().sum().sum())}")
+
+    ctx_col, struct_col = st.columns([1.15, 1])
+    with ctx_col:
+        st.subheader("Why This Problem Matters Today")
+        st.markdown(
+            """
+Animal shelters and rescue groups operate under tight kennel space, funding, and volunteer capacity.
+When cats remain unadopted beyond 30 days, shelter crowding rises, veterinary costs accumulate,
+and fewer stray or abandoned animals can be rescued.
+
+Predicting adoption speed helps **animal shelters, rescue volunteers, and online adoption platforms**
+spot cats at higher risk of long stays early—so teams can target high-leverage support such as better
+photos, updated vaccination/sterilization records, and featured promotions for older cats.
+"""
+        )
+
+    with struct_col:
+        with st.container(border=True):
+            st.markdown("**Rows, Target & Predictors**")
+            st.markdown(
+                """
+- **Row unit:** One individual cat or cat-group adoption listing on PetFinder.my in Malaysia
+  (filtered to cats via `Type == 2`).
+- **Binary Target (`AdoptedWithin30Days`):**
+  - `Fast (<=30 Days)` (`AdoptionSpeed` in `{0, 1, 2}`)
+  - `Slow / Not Adopted (>30 Days)` (`AdoptionSpeed` in `{3, 4}`)
+  - *(Original `AdoptionSpeed` dropped to prevent target leakage.)*
+- **5 Numeric Predictors:** `Age` (months), `Fee` (MYR), `PhotoAmt`, `VideoAmt`, `Quantity`
+- **9 Categorical Predictors:** `Breed1` (Top 8 + `"Other"`), `Color1` (7 colors),
+  `Gender`, `MaturitySize`, `FurLength`, `Vaccinated`, `Dewormed`, `Sterilized`, `Health`
+"""
+            )
 
     st.subheader("Interactive Data Preview (First 20 Rows)")
     st.dataframe(df.head(20), width="stretch")
 
-    dtype_col, desc_col = st.columns([1, 1.4])
+    dtype_col, desc_col = st.columns([1, 1.35])
     with dtype_col:
         st.subheader("Column Data Types & Cardinality")
         schema_df = pd.DataFrame(
@@ -560,11 +566,11 @@ vaccination/sterilization records, or featuring older cats in campaigns—where 
                 "Role": [
                     "Target"
                     if c == TARGET_COL
-                    else ("Numeric Predictor" if c in NUMERIC_COLS else "Categorical Predictor")
+                    else ("Numeric" if c in NUMERIC_COLS else "Categorical")
                     for c in df.columns
                 ],
                 "Dtype": [str(df[c].dtype) for c in df.columns],
-                "Unique Values": [int(df[c].nunique()) for c in df.columns],
+                "Unique": [int(df[c].nunique()) for c in df.columns],
             }
         )
         st.dataframe(schema_df, width="stretch", hide_index=True)
@@ -587,33 +593,34 @@ vaccination/sterilization records, or featuring older cats in campaigns—where 
     t1_c1, t1_c2 = st.columns([1, 1.5])
     with t1_c1:
         st.dataframe(class_summary_df, width="stretch", hide_index=True)
-        st.info(
-            f"The dataset is reasonably well-balanced: **{target_pcts.iloc[0]:.2f}%** fast adoptions "
-            f"({target_counts.iloc[0]:,}) vs **{target_pcts.iloc[1]:.2f}%** slow/unadopted listings "
-            f"({target_counts.iloc[1]:,}). A naive majority-class classifier would achieve "
-            f"**{target_pcts.iloc[0]:.2f}%** accuracy."
-        )
+        with st.container(border=True):
+            st.markdown(
+                f"**Class Balance Takeaway:** The target is well-balanced at "
+                f"**{target_pcts.iloc[0]:.2f}%** fast adoptions ({target_counts.iloc[0]:,}) vs. "
+                f"**{target_pcts.iloc[1]:.2f}%** slow/unadopted listings ({target_counts.iloc[1]:,}). "
+                f"A naive majority-class classifier achieves **{target_pcts.iloc[0]:.2f}%** accuracy."
+            )
     with t1_c2:
         fig, ax = plt.subplots(figsize=(6.5, 3.6))
         bars = ax.bar(
             CLASS_ORDER,
             target_counts.values,
             color=[CLASS_PALETTE[c] for c in CLASS_ORDER],
-            width=0.55,
-            edgecolor=HEARTH_INK,
-            linewidth=0.7,
+            width=0.52,
+            edgecolor=HEARTH_PAPER,
+            linewidth=0.8,
         )
         for bar, cnt, pct in zip(bars, target_counts.values, target_pcts.values):
             ax.text(
                 bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + 70,
+                bar.get_height() + 75,
                 f"{cnt:,} ({pct:.2f}%)",
                 ha="center",
                 va="bottom",
-                fontsize=10,
+                fontsize=9.5,
                 fontweight="bold",
             )
-        ax.set_title("Class Balance of AdoptedWithin30Days (n = 6,861 Cats)", fontsize=12, pad=10)
+        ax.set_title("Class Balance of AdoptedWithin30Days (n = 6,861 Cats)")
         ax.set_xlabel("Adoption Outcome")
         ax.set_ylabel("Number of Cat Listings")
         ax.set_ylim(0, max(target_counts.values) * 1.18)
@@ -627,13 +634,13 @@ vaccination/sterilization records, or featuring older cats in campaigns—where 
 with tab2:
     st.header("Exploratory Data Visualization")
     st.markdown(
-        "All three rubric chart types (scatter plot, histogram, and class-comparison box plot) "
-        "are provided below with interactive feature selectors and data-grounded interpretations."
+        "Compare numeric relationships, skewness, and target-class separation across all three "
+        "chart types using the interactive controls below."
     )
 
     # --- Chart 1: Scatter Plot ---
-    st.subheader("1. Scatter Plot — Relationship Between Two Numeric Variables by Target Class")
-    sc_ctrl1, sc_ctrl2, sc_ctrl3 = st.columns([1, 1, 1.2])
+    st.subheader("1. Scatter Plot — Two Numeric Predictors by Adoption Outcome")
+    sc_ctrl1, sc_ctrl2, sc_ctrl3 = st.columns([1, 1, 1.3], vertical_alignment="bottom")
     with sc_ctrl1:
         scatter_x = st.selectbox(
             "X-axis numeric variable",
@@ -649,14 +656,13 @@ with tab2:
             key="scatter_y",
         )
     with sc_ctrl3:
-        st.write("")
         scatter_clip = st.checkbox(
-            "Clip extreme outliers at 99th percentile for readability",
+            "Clip extreme outliers at 99th percentile",
             value=True,
             key="scatter_clip",
         )
 
-    sc_chart_col, sc_text_col = st.columns([2, 1])
+    sc_chart_col, sc_text_col = st.columns([1.85, 1.15])
     with sc_chart_col:
         plot_df = df[[scatter_x, scatter_y, TARGET_COL]].copy()
         if scatter_clip:
@@ -666,7 +672,7 @@ with tab2:
                 (plot_df[scatter_x] <= x_cap) & (plot_df[scatter_y] <= y_cap)
             ]
 
-        fig, ax = plt.subplots(figsize=(8, 4.6))
+        fig, ax = plt.subplots(figsize=(7.6, 4.4))
         sns.scatterplot(
             data=plot_df,
             x=scatter_x,
@@ -675,15 +681,13 @@ with tab2:
             hue_order=CLASS_ORDER,
             palette=CLASS_PALETTE,
             alpha=0.45,
-            s=32,
-            edgecolor=None,
+            s=30,
+            edgecolor="none",
             ax=ax,
         )
-        title_suffix = " (<= 99th Percentile)" if scatter_clip else " (Full Range)"
+        title_suffix = " (<= 99th Pct)" if scatter_clip else " (Full Range)"
         ax.set_title(
-            f"{NUMERIC_UNITS[scatter_x]} vs {NUMERIC_UNITS[scatter_y]} by Adoption Outcome{title_suffix}",
-            fontsize=11.5,
-            pad=10,
+            f"{NUMERIC_UNITS[scatter_x]} vs {NUMERIC_UNITS[scatter_y]}{title_suffix}"
         )
         ax.set_xlabel(NUMERIC_UNITS[scatter_x])
         ax.set_ylabel(NUMERIC_UNITS[scatter_y])
@@ -693,19 +697,19 @@ with tab2:
         plt.close(fig)
 
     with sc_text_col:
-        st.markdown("#### Interpretation")
-        st.markdown(_scatter_explanation(df, scatter_x, scatter_y, scatter_clip))
-        st.caption(
-            f"True dataset maximums: `Age` = {df['Age'].max()} mo, `Fee` = {df['Fee'].max()} MYR, "
-            f"`PhotoAmt` = {df['PhotoAmt'].max()}, `VideoAmt` = {df['VideoAmt'].max()}, "
-            f"`Quantity` = {df['Quantity'].max()}."
-        )
+        with st.container(border=True):
+            st.markdown("**Key Observations**")
+            st.markdown(_scatter_explanation(df, scatter_x, scatter_y, scatter_clip))
+            st.caption(
+                f"True dataset max values — Age: {df['Age'].max()} mo · Fee: {df['Fee'].max()} MYR · "
+                f"PhotoAmt: {df['PhotoAmt'].max()} · VideoAmt: {df['VideoAmt'].max()} · Quantity: {df['Quantity'].max()}"
+            )
 
     st.divider()
 
     # --- Chart 2: Histogram ---
-    st.subheader("2. Histogram — Distribution & Skewness of a Numeric Predictor")
-    h_ctrl1, h_ctrl2, h_ctrl3 = st.columns([1, 1, 1.2])
+    st.subheader("2. Histogram — Distribution & Skewness")
+    h_ctrl1, h_ctrl2, h_ctrl3 = st.columns([1, 1, 1.3], vertical_alignment="bottom")
     with h_ctrl1:
         hist_col = st.selectbox(
             "Select numeric variable",
@@ -714,7 +718,7 @@ with tab2:
             key="hist_col",
         )
     with h_ctrl2:
-        show_kde = st.checkbox("Overlay smooth density curve (KDE)", value=True, key="hist_kde")
+        show_kde = st.checkbox("Overlay density curve (KDE)", value=True, key="hist_kde")
     with h_ctrl3:
         hist_clip = st.checkbox(
             "Zoom to 99th percentile (hide extreme tail)",
@@ -722,7 +726,7 @@ with tab2:
             key="hist_clip",
         )
 
-    h_chart_col, h_text_col = st.columns([2, 1])
+    h_chart_col, h_text_col = st.columns([1.85, 1.15])
     with h_chart_col:
         hist_series = df[hist_col]
         if hist_clip:
@@ -731,7 +735,7 @@ with tab2:
         else:
             plot_series = hist_series
 
-        fig, ax = plt.subplots(figsize=(8, 4.4))
+        fig, ax = plt.subplots(figsize=(7.6, 4.3))
         bins_count = min(30, max(7, int(plot_series.nunique())))
         sns.histplot(
             plot_series,
@@ -739,6 +743,7 @@ with tab2:
             kde=show_kde and plot_series.nunique() > 5,
             color=HEARTH_SLATE,
             edgecolor=HEARTH_PAPER,
+            linewidth=0.6,
             alpha=0.84,
             ax=ax,
         )
@@ -758,8 +763,8 @@ with tab2:
             linewidth=2,
             label=f"Mean = {full_mean:.2f}",
         )
-        suffix = " (Zoomed <= 99th Pct)" if hist_clip else " (Full Range)"
-        ax.set_title(f"Distribution of {NUMERIC_UNITS[hist_col]}{suffix}", fontsize=11.5, pad=10)
+        suffix = " (<= 99th Pct)" if hist_clip else " (Full Range)"
+        ax.set_title(f"Distribution of {NUMERIC_UNITS[hist_col]}{suffix}")
         ax.set_xlabel(NUMERIC_UNITS[hist_col])
         ax.set_ylabel("Number of Cat Listings")
         ax.legend(frameon=True)
@@ -768,14 +773,15 @@ with tab2:
         plt.close(fig)
 
     with h_text_col:
-        st.markdown("#### Interpretation")
-        st.markdown(_hist_explanation(df, hist_col, hist_clip))
+        with st.container(border=True):
+            st.markdown("**Key Observations**")
+            st.markdown(_hist_explanation(df, hist_col, hist_clip))
 
     st.divider()
 
     # --- Chart 3: Box Plot Comparing Target Classes ---
-    st.subheader("3. Box Plot — Comparing Numeric Distributions Across Target Classes")
-    b_ctrl1, b_ctrl2 = st.columns([1, 1.5])
+    st.subheader("3. Box Plot — Numeric Spread Across Target Classes")
+    b_ctrl1, b_ctrl2 = st.columns([1, 2.3], vertical_alignment="bottom")
     with b_ctrl1:
         box_col = st.selectbox(
             "Select numeric variable to compare",
@@ -784,16 +790,15 @@ with tab2:
             key="box_col",
         )
     with b_ctrl2:
-        st.write("")
         box_clip = st.checkbox(
             "Cap y-axis at 99th percentile to highlight medians & IQR",
             value=True,
             key="box_clip",
         )
 
-    b_chart_col, b_text_col = st.columns([2, 1])
+    b_chart_col, b_text_col = st.columns([1.85, 1.15])
     with b_chart_col:
-        fig, ax = plt.subplots(figsize=(8, 4.4))
+        fig, ax = plt.subplots(figsize=(7.6, 4.3))
         sns.boxplot(
             data=df,
             x=TARGET_COL,
@@ -803,19 +808,16 @@ with tab2:
             hue_order=CLASS_ORDER,
             palette=CLASS_PALETTE,
             legend=False,
-            width=0.5,
+            width=0.48,
+            linewidth=1.1,
             fliersize=3,
             ax=ax,
         )
         if box_clip:
             y_upper = df[box_col].quantile(0.99)
             ax.set_ylim(-0.05 * max(y_upper, 1), y_upper * 1.08)
-        suffix = " (Y-axis <= 99th Pct)" if box_clip else " (Full Range)"
-        ax.set_title(
-            f"{NUMERIC_UNITS[box_col]} by Adoption Outcome{suffix}",
-            fontsize=11.5,
-            pad=10,
-        )
+        suffix = " (<= 99th Pct)" if box_clip else " (Full Range)"
+        ax.set_title(f"{NUMERIC_UNITS[box_col]} by Adoption Outcome{suffix}")
         ax.set_xlabel("Adoption Outcome (AdoptedWithin30Days)")
         ax.set_ylabel(NUMERIC_UNITS[box_col])
         fig.tight_layout()
@@ -823,74 +825,77 @@ with tab2:
         plt.close(fig)
 
     with b_text_col:
-        st.markdown("#### Interpretation")
-        st.markdown(_boxplot_explanation(df, box_col, box_clip))
+        with st.container(border=True):
+            st.markdown("**Key Observations**")
+            st.markdown(_boxplot_explanation(df, box_col, box_clip))
 
 # ===========================================================================
 # TAB 3 - DATA PRE-PROCESSING
 # ===========================================================================
 with tab3:
-    st.header("Data Pre-processing & Data Leakage Safeguards")
-    st.info(
-        "**Data Leakage Prevention:** Exploratory tables and charts on this tab inspect the dataset "
-        "to justify our preprocessing decisions, without modifying the test set. During modeling "
-        "(Tabs 4–6), every data-dependent transformer (`SimpleImputer` and `OneHotEncoder`) is fitted "
-        "**strictly on the training split (`X_train`, 5,488 rows)** inside a single scikit-learn "
-        "`Pipeline`, then applied unchanged to `X_test` and to user inputs in Tab 6."
-    )
+    st.header("Data Pre-processing & Leakage Safeguards")
+    with st.container(border=True):
+        st.markdown(
+            "**Data Leakage Prevention:** Tables and charts below explore the dataset to justify "
+            "each preprocessing choice without leaking test statistics. During modeling (Tabs 4–6), "
+            "all fitted transformers (`SimpleImputer` and `OneHotEncoder`) live inside a single "
+            "scikit-learn `Pipeline` fitted **strictly on `X_train` (5,488 rows)** and applied "
+            "unchanged to `X_test` and live user inputs."
+        )
 
     # --- Technique 1: Missing Value & Semantic Uncertainty Audit ---
     st.subheader("1. Missing Value & Semantic Uncertainty Audit")
-    nan_counts = df.isna().sum()
-    not_spec_counts = (df == "Not Specified").sum()
-    not_sure_counts = (df == "Not Sure").sum()
-    audit_df = pd.DataFrame(
+    nan_total = int(df.isna().sum().sum())
+    not_spec_total = int((df == "Not Specified").sum().sum())
+    not_sure_series = (df == "Not Sure").sum()
+    uncertain_cols = not_sure_series[not_sure_series > 0].sort_values(ascending=False)
+
+    audit_highlight_df = pd.DataFrame(
         {
-            "Column": df.columns,
-            "Literal NaN": nan_counts.values,
-            "'Not Specified'": not_spec_counts.values,
-            "'Not Sure'": not_sure_counts.values,
-            "Semantic Uncertainty (%)": (
-                (not_spec_counts + not_sure_counts) / len(df) * 100
-            )
-            .round(2)
-            .values,
+            "Column": uncertain_cols.index,
+            "Literal NaN": [int(df[c].isna().sum()) for c in uncertain_cols.index],
+            "'Not Sure' Count": uncertain_cols.values,
+            "Share of Listings (%)": (uncertain_cols.values / len(df) * 100).round(2),
+            "Pre-processing Action": ["Preserved as valid category"] * len(uncertain_cols),
         }
     )
 
-    aud_c1, aud_c2 = st.columns([1.4, 1])
+    aud_c1, aud_c2 = st.columns([1.3, 1])
     with aud_c1:
-        st.markdown("**Before & After Audit Table (All 15 Columns)**")
-        st.dataframe(audit_df, width="stretch", hide_index=True)
+        st.markdown("**Columns Containing Semantic Uncertainty (`\"Not Sure\"`)**")
+        st.dataframe(audit_highlight_df, width="stretch", hide_index=True)
+        st.caption(
+            f"All remaining {len(df.columns) - len(uncertain_cols)} columns have 0 literal NaNs, "
+            f"0 `'Not Specified'`, and 0 `'Not Sure'` entries (dataset total: {nan_total} NaN, "
+            f"{not_spec_total} `'Not Specified'`, {int(not_sure_series.sum()):,} `'Not Sure'`)."
+        )
     with aud_c2:
-        st.markdown("**Findings & Justification**")
-        st.success(
-            "This dataset contains **0 literal `NaN` values** and **0 `'Not Specified'` entries**."
-        )
-        st.markdown(
-            """
-- **Before:** Medical uncertainty is explicitly recorded as **`"Not Sure"`** across three columns
-  (`1,975` cells total): `Sterilized` (**698 / 10.17%**), `Vaccinated` (**661 / 9.63%**), and
-  `Dewormed` (**616 / 8.98%**).
-- **After (Design Decision):** We **preserve `"Not Sure"` as its own valid category** rather than
-  overwriting it with the mode (`"Yes"`/`"No"`), because an unverified medical history is itself a
-  real signal to potential adopters.
-- **Pipeline Safety Net:** Inside the scikit-learn `Pipeline`, `SimpleImputer(strategy="median")`
-  (numeric) and `SimpleImputer(strategy="most_frequent")` (categorical) remain active and fitted
-  on `X_train` only so future unseen inputs with missing values can never crash inference.
+        with st.container(border=True):
+            st.markdown("**Before vs. After Justification**")
+            st.markdown(
+                """
+- **Before:** `0` literal `NaN` values, but `1,975` explicit **`"Not Sure"`** cells in
+  `Sterilized` (`10.17%`), `Vaccinated` (`9.63%`), and `Dewormed` (`8.98%`).
+- **After:** We **preserve `"Not Sure"` as a meaningful category** rather than imputing it
+  with `"Yes"`/`"No"`, because unverified medical status carries real adoption signal.
+- **Inference Guard:** `SimpleImputer` (median for numeric, most-frequent for categorical)
+  remains active inside the training-fitted `Pipeline` to handle any future missing inputs safely.
 """
-        )
+            )
 
     st.divider()
 
     # --- Technique 2: Correlation Analysis & Heatmap ---
     st.subheader("2. Correlation Analysis & Heatmap (Numeric Predictors)")
     corr_matrix = df[NUMERIC_COLS].corr()
-    corr_c1, corr_c2 = st.columns([1.4, 1])
+    mask_upper = np.triu(np.ones_like(corr_matrix, dtype=bool), k=1)
+
+    corr_c1, corr_c2 = st.columns([1.35, 1])
     with corr_c1:
-        fig, ax = plt.subplots(figsize=(6.8, 4.6))
+        fig, ax = plt.subplots(figsize=(6.4, 4.4))
         sns.heatmap(
             corr_matrix,
+            mask=mask_upper,
             annot=True,
             fmt=".3f",
             cmap=HEARTH_DIVERGING_CMAP,
@@ -898,58 +903,58 @@ with tab3:
             vmax=1.0,
             center=0.0,
             square=True,
-            linewidths=0.6,
+            linewidths=0.8,
             linecolor=HEARTH_PAPER,
-            cbar_kws={"shrink": 0.85, "label": "Pearson r"},
+            cbar_kws={"shrink": 0.82, "label": "Pearson r"},
             ax=ax,
         )
-        ax.set_title("Pearson Correlation Heatmap of the 5 Numeric Predictors", fontsize=11.5, pad=10)
+        ax.set_title("Lower-Triangle Pearson Correlation Matrix (5 Numeric Predictors)")
         fig.tight_layout()
         st.pyplot(fig, width="stretch")
         plt.close(fig)
 
     with corr_c2:
-        st.markdown("**Correlation Interpretation**")
-        st.markdown(
-            """
-- **Strongest pair:** `PhotoAmt` and `VideoAmt` (`r = +0.187`), a weak positive correlation
-  reflecting rescuers who invest extra effort uploading both photos and videos.
-- **All other pairs:** Near-zero linear correlation (`|r| <= 0.081`), e.g., `PhotoAmt` vs `Quantity`
-  (`+0.081`) and `Age` vs `Quantity` (`-0.063`).
-- **Pre-processing Conclusion:** There are **no redundant or collinear numeric predictors**
-  (no pair approaches `|r| >= 0.70`), so all 5 numeric variables are retained intact and dimensionality
-  reduction (PCA) is unnecessary.
+        with st.container(border=True):
+            st.markdown("**Correlation Interpretation**")
+            st.markdown(
+                """
+- **Strongest pair:** `PhotoAmt` & `VideoAmt` (`r = +0.187`) — a weak positive link showing
+  active rescuers who upload more photos are slightly more likely to add a video.
+- **All other pairs:** Near-zero linear correlation (`|r| <= 0.081`), e.g., `PhotoAmt`–`Quantity`
+  (`+0.081`) and `Age`–`Quantity` (`-0.063`).
+- **Conclusion:** Zero multicollinearity or redundant numeric predictors exist (no pair approaches
+  `|r| >= 0.70`), so all 5 numeric variables are kept intact and PCA is unnecessary.
 """
-        )
+            )
 
     st.divider()
 
     # --- Technique 3: Categorical Encoding & Domain-Based Discretization ---
     st.subheader("3. Categorical Encoding (`OneHotEncoder`) & Domain-Based Discretization (`Age`)")
 
-    st.markdown("#### 3A. Categorical Encoding — Before vs. After (Training Set Only)")
+    st.markdown("#### 3A. Categorical Encoding — Aligned Before vs. After (`X_train`, First 5 Cats)")
     enc_c1, enc_c2 = st.columns(2)
     with enc_c1:
         st.markdown(
-            f"**Before Encoding:** `X_train` has **{artifacts['train_rows']:,} rows x {len(FEATURE_COLS)} columns** "
-            "(5 numeric + 9 string categorical columns). Rare `Breed1` labels from the 68 raw cat breed IDs "
-            "were consolidated into Top 8 + `'Other'` during data preparation to keep encoding compact."
+            f"**Before Encoding (`{artifacts['train_rows']:,} × {len(FEATURE_COLS)}`):** "
+            "5 numeric + 9 string categorical columns (rare `Breed1` IDs from 68 raw cat breeds "
+            "grouped into Top 8 + `'Other'`)."
         )
-        st.dataframe(df[FEATURE_COLS].head(5), width="stretch")
+        st.dataframe(artifacts["raw_train_preview_df"], width="stretch")
 
     with enc_c2:
         enc_rows, enc_cols = artifacts["encoded_shape"]
         st.markdown(
-            f"**After `OneHotEncoder(handle_unknown='ignore')` (fitted on `X_train`):** "
-            f"**{enc_rows:,} rows x {enc_cols} numeric columns** (5 numeric + {enc_cols - len(NUMERIC_COLS)} binary indicators). "
-            "Scikit-learn requires numeric matrices, and one-hot encoding avoids imposing fake ordinal order on nominal labels like `Breed1` or `Color1`."
+            f"**After `OneHotEncoder(handle_unknown='ignore')` (`{enc_rows:,} × {enc_cols}`):** "
+            f"Same 5 training cats transformed into 5 numeric + {enc_cols - len(NUMERIC_COLS)} binary columns, "
+            "avoiding artificial ordinal order on nominal labels."
         )
         preview_cols = artifacts["encoded_preview_df"].columns[:10]
         st.dataframe(
             artifacts["encoded_preview_df"][preview_cols].round(1),
             width="stretch",
         )
-        st.caption(f"Showing first 10 of {enc_cols} encoded columns from `X_train`.")
+        st.caption(f"Showing first 10 of {enc_cols} encoded columns for the exact same 5 `X_train` rows.")
 
     st.markdown("#### 3B. Domain-Based Discretization of `Age` — Before vs. After")
     age_bins = [-1, 6, 12, 84, np.inf]
@@ -964,8 +969,8 @@ with tab3:
         )
         .reset_index()
     )
-    stage_df["Share of Dataset (%)"] = (stage_df["Listings"] / len(df) * 100).round(2)
-    stage_df["Fast Adoption Rate (%)"] = (
+    stage_df["Share (%)"] = (stage_df["Listings"] / len(df) * 100).round(2)
+    stage_df["Fast Rate (%)"] = (
         stage_df["FastAdopted"] / stage_df["Listings"] * 100
     ).round(2)
 
@@ -973,15 +978,13 @@ with tab3:
     with disc_c1:
         st.markdown(
             """
-- **Before (Continuous `Age`):** Strongly right-skewed integer months (`min = 0`, `median = 3`,
+- **Before (Continuous `Age`):** Strongly right-skewed months (`min = 0`, `median = 3`,
   `mean = 7.54`, `max = 212`).
-- **After (Fixed Feline Life-Stage Bins):** Grouping into standard veterinary stages reveals a steep,
-  non-linear adoption cliff after 6 months (`60.70%` fast adoption for Kittens vs `39.82%` for Juniors
-  and `29.17%` for Seniors).
-- **Why Fixed Bins Are Safe:** Because the cut points (`6`, `12`, `84` months) come from veterinary
-  domain knowledge rather than dataset quantiles, they learn nothing from the test set (zero leakage).
-  For the final Random Forest model, we retain continuous `Age` because decision trees automatically
-  find optimal age split thresholds without losing month-level granularity.
+- **After (Fixed Veterinary Life Stages):** Reveals a sharp adoption drop after 6 months
+  (`60.70%` fast adoption for Kittens vs. `39.82%` for Juniors and `29.17%` for Seniors).
+- **Zero-Leakage Safety:** Fixed domain boundaries (`6`, `12`, `84` months) learn nothing from
+  the test set. For modeling, we retain continuous `Age` so Random Forest trees can learn exact
+  month-level thresholds automatically.
 """
         )
         st.dataframe(stage_df, width="stretch", hide_index=True)
@@ -991,14 +994,14 @@ with tab3:
         bar_colors = [HEARTH_SLATE, HEARTH_SAGE, HEARTH_OCHRE, HEARTH_EMBER]
         bars = ax.bar(
             stage_df["LifeStage"],
-            stage_df["Fast Adoption Rate (%)"],
+            stage_df["Fast Rate (%)"],
             color=bar_colors,
-            edgecolor=HEARTH_INK,
-            linewidth=0.7,
-            width=0.55,
+            edgecolor=HEARTH_PAPER,
+            linewidth=0.8,
+            width=0.52,
         )
         for bar, rate, n_cnt in zip(
-            bars, stage_df["Fast Adoption Rate (%)"], stage_df["Listings"]
+            bars, stage_df["Fast Rate (%)"], stage_df["Listings"]
         ):
             ax.text(
                 bar.get_x() + bar.get_width() / 2,
@@ -1006,7 +1009,7 @@ with tab3:
                 f"{rate:.1f}%\n(n={n_cnt:,})",
                 ha="center",
                 va="bottom",
-                fontsize=9.5,
+                fontsize=9.2,
                 fontweight="bold",
             )
         ax.axhline(
@@ -1016,7 +1019,7 @@ with tab3:
             linewidth=1.3,
             label=f"Overall Fast Rate ({majority_base * 100:.1f}%)",
         )
-        ax.set_title("Fast Adoption Rate (<=30 Days) Across Fixed Feline Life Stages", fontsize=11, pad=10)
+        ax.set_title("Fast Adoption Rate (<=30 Days) Across Fixed Feline Life Stages")
         ax.set_xlabel("Discretized Cat Life Stage")
         ax.set_ylabel("Fast Adoption Rate (%)")
         ax.set_ylim(0, 76)
@@ -1028,7 +1031,7 @@ with tab3:
     st.divider()
 
     # --- Mandatory Scale Check & Normalization Decision ---
-    st.subheader("4. Scale Check & Normalization Decision (Mandatory)")
+    st.subheader("4. Scale Check & Normalization Decision")
     scale_df = pd.DataFrame(
         {
             "Numeric Feature": NUMERIC_COLS,
@@ -1039,25 +1042,24 @@ with tab3:
         }
     )
 
-    sc_check1, sc_check2 = st.columns([1.1, 1.3])
+    sc_check1, sc_check2 = st.columns([1.05, 1.35])
     with sc_check1:
         st.dataframe(scale_df, width="stretch", hide_index=True)
     with sc_check2:
-        st.warning(
-            "**Decision: Normalization / Standardization is NOT applied.**"
-        )
-        st.markdown(
-            """
-Although our 5 numeric features span very different numerical ranges (`VideoAmt` in `0–6` vs `Fee`
-in `0–800` and `Age` in `0–212`), our chosen classifier in Tab 5 is **`RandomForestClassifier`**.
-Decision trees partition each feature independently using rank-order thresholds (`x <= t`), making
+        with st.container(border=True):
+            st.markdown("**Decision: Normalization / Standardization is NOT Applied**")
+            st.markdown(
+                """
+Although the 5 numeric features span very different ranges (`VideoAmt` `0–6` vs. `Fee` `0–800`
+and `Age` `0–212`), our chosen classifier in the **Model** tab is **`RandomForestClassifier`**.
+Decision trees split each feature independently using rank-order thresholds (`x <= t`), making
 Random Forest **invariant to monotonic feature scaling**.
 
-*(By contrast, if we had selected a distance-based algorithm such as `KNeighborsClassifier`, features
-like `Fee` and `Age` would dominate Euclidean distance and we would strictly need `StandardScaler` or
-`MinMaxScaler` fitted on `X_train` inside the Pipeline.)*
+*(If we had selected a distance-based algorithm such as `KNeighborsClassifier`, features like
+`Fee` and `Age` would dominate Euclidean distance and we would strictly fit `StandardScaler` or
+`MinMaxScaler` on `X_train` inside the Pipeline.)*
 """
-        )
+            )
 
 # ===========================================================================
 # TAB 4 - FEATURE IMPORTANCE & SELECTION
@@ -1065,26 +1067,20 @@ like `Fee` and `Age` would dominate Euclidean distance and we would strictly nee
 with tab4:
     st.header("Feature Importance & Feature Selection (Training Set Only)")
     st.markdown(
-        """
-**Method Chosen:** **Random Forest Gini Feature Importance** (`feature_importances_`, `random_state=42`),
-computed **strictly on the training set (`X_train`, `y_train`)**.
-
-**Why this method fits our dataset:** Our dataset mixes 5 skewed numeric variables with 9 nominal
-categorical variables (38 one-hot columns). Unlike Pearson correlation (numeric-only) or chi-squared
-(non-negative categorical/discretized features), Random Forest importance evaluates **all 14 numeric
-and categorical predictors jointly**, captures non-linear thresholds (such as the 6-month kitten cliff),
-and reflects multi-feature interactions. One-hot importances are summed cleanly back to each original
-predictor for interpretability.
-"""
+        "**Method:** Random Forest Gini Feature Importance (`feature_importances_`, `random_state=42`), "
+        "computed strictly on `X_train, y_train`. Because our data mixes 5 skewed numeric variables with "
+        "9 nominal categorical variables (38 one-hot columns), Random Forest evaluates all 14 predictors "
+        "jointly while capturing non-linear thresholds and interactions; one-hot importances are summed "
+        "back to each original feature."
     )
 
     agg_fi_df: pd.DataFrame = artifacts["agg_fi_df"]
     encoded_fi_df: pd.DataFrame = artifacts["encoded_fi_df"]
 
-    fi_col1, fi_col2 = st.columns([1.35, 1])
+    fi_col1, fi_col2 = st.columns([1.4, 1])
     with fi_col1:
-        st.subheader("Aggregated Feature Importance (14 Predictors)")
-        fig, ax = plt.subplots(figsize=(7.5, 5.2))
+        st.subheader("Aggregated Importance (14 Predictors)")
+        fig, ax = plt.subplots(figsize=(7.2, 4.9))
         plot_fi = agg_fi_df.sort_values("Importance", ascending=True)
         bar_palette = [
             HEARTH_EMBER if t == "Numeric" else HEARTH_SLATE for t in plot_fi["Type"]
@@ -1093,8 +1089,8 @@ predictor for interpretability.
             plot_fi["Original Feature"],
             plot_fi["Importance"],
             color=bar_palette,
-            edgecolor=HEARTH_INK,
-            linewidth=0.5,
+            edgecolor=HEARTH_PAPER,
+            linewidth=0.6,
         )
         for bar, val in zip(bars, plot_fi["Importance"]):
             ax.text(
@@ -1103,21 +1099,16 @@ predictor for interpretability.
                 f"{val:.4f} ({val * 100:.1f}%)",
                 va="center",
                 ha="left",
-                fontsize=8.8,
+                fontsize=8.6,
             )
-        ax.set_title(
-            "Random Forest Feature Importance by Original Predictor (Training Set Only)",
-            fontsize=11,
-            pad=10,
-        )
+        ax.set_title("Random Forest Importance by Original Predictor (Training Set Only)")
         ax.set_xlabel("Aggregated Gini Importance")
         ax.set_ylabel("Predictor")
         ax.set_xlim(0, plot_fi["Importance"].max() * 1.28)
-        # Clean legend for Numeric vs Categorical color coding
         ax.legend(
             handles=[
-                Patch(facecolor=HEARTH_EMBER, edgecolor=HEARTH_INK, label="Numeric Predictor"),
-                Patch(facecolor=HEARTH_SLATE, edgecolor=HEARTH_INK, label="Categorical Predictor (OHE Sum)"),
+                Patch(facecolor=HEARTH_EMBER, edgecolor=HEARTH_PAPER, label="Numeric Predictor"),
+                Patch(facecolor=HEARTH_SLATE, edgecolor=HEARTH_PAPER, label="Categorical Predictor (OHE Sum)"),
             ],
             loc="lower right",
             frameon=True,
@@ -1130,34 +1121,31 @@ predictor for interpretability.
         st.subheader("Sorted Importance Table")
         display_fi = agg_fi_df.copy()
         display_fi["Importance"] = display_fi["Importance"].round(4)
-        st.dataframe(display_fi, width="stretch", hide_index=True)
+        st.dataframe(display_fi, width="stretch", hide_index=True, height=490)
 
     with st.expander("View Top 15 Individual One-Hot Encoded Features (Training Set Only)"):
         top15_enc = encoded_fi_df.head(15).copy()
         top15_enc["Importance"] = top15_enc["Importance"].round(4)
         st.dataframe(top15_enc, width="stretch", hide_index=True)
 
-    st.subheader("Interpretation of Feature Rankings")
+    st.subheader("Interpretation of Rankings")
     top2_share = (agg_fi_df["Importance"].iloc[0] + agg_fi_df["Importance"].iloc[1]) * 100
     st.markdown(
         f"""
 - **Dominant Drivers (`PhotoAmt` & `Age`):** Listing photo count (**{agg_fi_df['Share (%)'].iloc[0]:.2f}%**)
-  and cat age (**{agg_fi_df['Share (%)'].iloc[1]:.2f}%**) together account for **{top2_share:.1f}%** of
-  total Random Forest split importance. This aligns directly with Tab 2 and Tab 3: kittens (`0–6` months)
-  have a `60.7%` fast adoption rate versus `~40%` for older cats, and listings with more photos stand out
-  far more effectively on an online adoption platform.
+  and cat age (**{agg_fi_df['Share (%)'].iloc[1]:.2f}%**) jointly account for **{top2_share:.1f}%** of
+  total Random Forest split importance, echoing the kitten adoption cliff and photo differences seen in
+  **Visualizations** and **Pre-processing**.
 - **Secondary Tier (`Color1`, `Breed1`, `Quantity`, `Gender`, `MaturitySize`, `Fee`):** Appearance and
-  listing logistics form the next tier (`5%–12%` each). Adopters visibly filter by coat color, breed
-  (e.g., Domestic Short Hair vs Siamese/Persian), single vs multi-cat group listings, and fee.
+  listing logistics contribute `5%–12%` each as adopters filter by coat color, breed, group size, and fee.
 - **Lowest-Ranked Predictors (`VideoAmt` & `Health`):** `VideoAmt` (`1.43%`) and `Health` (`1.25%`) rank
-  at the bottom because they have very low variance—over `95%` of listings have `0` videos and `96.7%` of
-  cats are listed as `"Healthy"`, leaving few informative splits across the dataset.
+  last because of low variance—over `95%` of listings have `0` videos and `96.7%` are listed as `"Healthy"`.
 """
     )
 
     st.divider()
 
-    st.subheader("Feature Selection Comparison: Full 14 Features vs. Top-8 Training-Selected Features")
+    st.subheader("Feature Selection Check: Full 14 Features vs. Top-8 (Training-Selected)")
     top8_acc = artifacts["top8_accuracy"]
     top8_err = artifacts["top8_error"]
     top8_list = artifacts["top8_features"]
@@ -1166,7 +1154,7 @@ predictor for interpretability.
         {
             "Feature Set": [
                 "Full Model (All 14 Features)",
-                "Top-8 Selected Features (Train-Only Ranking)",
+                "Top-8 Selected Features (Train-Only)",
             ],
             "Included Predictors": [
                 "All 5 numeric + 9 categorical predictors",
@@ -1182,19 +1170,18 @@ predictor for interpretability.
         st.dataframe(fs_comp_df, width="stretch", hide_index=True)
     with fs_c2:
         diff_pp = (top8_acc - test_acc) * 100
-        st.info(
-            f"**Decision: Keep all 14 features.** Restricting to the Top-8 features reduces test "
-            f"accuracy by **{abs(diff_pp):.2f} percentage points** (`{top8_acc * 100:.2f}%` vs "
-            f"`{test_acc * 100:.2f}%`). Dropping `FurLength`, medical status (`Dewormed`, `Sterilized`, "
-            f"`Vaccinated`), `VideoAmt`, and `Health` removes useful interaction splits that improve "
-            f"generalization on the test set."
-        )
+        with st.container(border=True):
+            st.markdown(
+                f"**Decision: Keep all 14 features.** Restricting to the Top-8 drops test accuracy "
+                f"by **{abs(diff_pp):.2f} percentage points** (`{top8_acc * 100:.2f}%` vs. "
+                f"`{test_acc * 100:.2f}%`). Medical readiness (`Dewormed`, `Sterilized`, `Vaccinated`), "
+                f"`FurLength`, `VideoAmt`, and `Health` add valuable interaction splits."
+            )
 
     st.caption(
-        "**Why PCA is not used:** Our dataset has only 5 numeric predictors with very low pairwise "
-        "correlations (max `|r| = 0.187` in Tab 3). Replacing interpretable shelter attributes like "
-        "`Age` and `PhotoAmt` with linear principal components would hurt transparency without solving "
-        "any multicollinearity or high-dimensionality issue."
+        "**Why PCA is not used:** Only 5 numeric predictors exist with weak pairwise correlations "
+        "(max `|r| = 0.187`), and replacing `Age` or `PhotoAmt` with principal components would sacrifice "
+        "interpretability without solving any multicollinearity."
     )
 
 # ===========================================================================
@@ -1203,29 +1190,26 @@ predictor for interpretability.
 with tab5:
     st.header("Classification Model — Random Forest Pipeline")
 
-    mod_col, perf_col = st.columns([1.45, 1])
+    mod_col, perf_col = st.columns([1.35, 1])
     with mod_col:
-        st.subheader("Model Choice & Leakage-Free Pipeline Design")
+        st.subheader("Model Choice & Pipeline Summary")
         st.markdown(
             f"""
-- **Train/Test Split:** Stratified **80/20** split (`random_state=42`) yielding
-  **{artifacts['train_rows']:,} training rows** and **{artifacts['test_rows']:,} test rows**,
-  preserving the exact `54.92% / 45.08%` class balance in both partitions.
-- **Why Random Forest (`RandomForestClassifier`) over k-Nearest Neighbors (`kNN`):**
-  1. **Mixed Data Types:** Easily handles both numeric counts and 38 one-hot encoded categorical
-     indicators without distance distortion in 43-dimensional space.
-  2. **Scale Invariance:** Directly follows our **Tab 3 Scale Check decision**—no feature scaling
-     is required, unlike `kNN` which is highly sensitive to differing feature scales (`Fee` 0–800 vs `VideoAmt` 0–6).
-  3. **Robustness to Skewed Outliers:** Right-skewed tails (`Age` up to 212 months, `Fee` up to 800 MYR)
-     do not distort tree split thresholds.
-  4. **Interpretability:** Provides training-set Gini feature importances (Tab 4) and calibrated
-     ensemble class probabilities for shelter staff in Tab 6.
+- **Train/Test Split:** Stratified **80/20** split (`random_state=42`) — **{artifacts['train_rows']:,}**
+  training listings / **{artifacts['test_rows']:,}** held-out test listings preserving the `54.92% / 45.08%` class ratio.
+- **Why Random Forest (`RandomForestClassifier`, 200 trees) over `kNN`:**
+  1. **Mixed Data Types:** Handles 5 numeric features and 38 one-hot categorical indicators cleanly without high-dimensional distance distortion.
+  2. **Scale Invariance:** Aligns with our **Pre-processing Scale Check**—no feature scaling is required (unlike distance-based `kNN`).
+  3. **Outlier Robustness:** Extreme right-skewed values (`Age = 212`, `Fee = 800`) do not warp tree split thresholds.
+  4. **Interpretability:** Exposes training-set feature importances and ensemble probabilities for shelter staff.
+- **Leakage-Free Pipeline Flow (fitted on `X_train` only):**
+  `Numeric (Median Imputer)` + `Categorical (Mode Imputer → OneHotEncoder)` → `RandomForestClassifier(200 trees)`
 """
         )
 
-        st.markdown("**Single Leakage-Free `Pipeline` Architecture (Fitted on `X_train` Only):**")
-        st.code(
-            """Pipeline([
+        with st.expander("Inspect exact scikit-learn Pipeline code"):
+            st.code(
+                """Pipeline([
     ("preprocessor", ColumnTransformer([
         ("num", Pipeline([("imputer", SimpleImputer(strategy="median"))]),
                 ["Age", "Fee", "PhotoAmt", "VideoAmt", "Quantity"]),
@@ -1237,51 +1221,48 @@ with tab5:
     ])),
     ("classifier", RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)),
 ])""",
-            language="python",
-        )
+                language="python",
+            )
 
     with perf_col:
-        st.subheader("Test Set Performance")
-        p_m1, p_m2 = st.columns(2)
-        p_m1.metric("Test Accuracy", f"{test_acc * 100:.2f}%")
-        p_m2.metric("Test Error Rate (1 - acc)", f"{test_err * 100:.2f}%")
-        st.metric(
-            "Majority-Class Baseline",
-            f"{majority_base * 100:.2f}%",
-            delta=f"+{(test_acc - majority_base) * 100:.2f} pp improvement",
-        )
-        st.markdown(
-            f"""
-**Honest Assessment:** On the held-out test set of **{artifacts['test_rows']:,} unseen cat listings**,
-the model achieves **{test_acc * 100:.2f}% accuracy** (**{test_err * 100:.2f}% error rate**), beating
-always-predict-majority (`{majority_base * 100:.2f}%`) by **+{(test_acc - majority_base) * 100:.2f} percentage
-points**. Adoption outcomes also depend on unmeasured factors (photo aesthetics, listing text tone,
-and shelter foot traffic), which explains why tabular features alone yield a realistic ~61% accuracy
-rather than an artificially inflated score.
-"""
-        )
+        with st.container(border=True):
+            st.subheader("Held-Out Test Performance")
+            p_m1, p_m2 = st.columns(2)
+            p_m1.metric("Test Accuracy", f"{test_acc * 100:.2f}%")
+            p_m2.metric("Test Error Rate", f"{test_err * 100:.2f}%")
+            st.metric(
+                "Majority-Class Baseline",
+                f"{majority_base * 100:.2f}%",
+                delta=f"+{(test_acc - majority_base) * 100:.2f} pp improvement",
+            )
+            st.markdown(
+                f"Evaluated on **{artifacts['test_rows']:,} unseen cat listings**, the pipeline beats "
+                f"always-predict-majority (`{majority_base * 100:.2f}%`) by **+{(test_acc - majority_base) * 100:.2f} pp**. "
+                f"Because adoption also depends on unmeasured cues (photo quality, description tone, shelter traffic), "
+                f"~61% accuracy is an honest, leakage-free tabular result."
+            )
 
     st.divider()
 
-    cm_col, rep_col = st.columns([1.1, 1.2])
+    cm_col, rep_col = st.columns([1.05, 1.25])
     with cm_col:
         st.subheader("Confusion Matrix (Test Set, n = 1,373)")
-        fig, ax = plt.subplots(figsize=(6.2, 4.4))
+        fig, ax = plt.subplots(figsize=(5.8, 4.0))
         sns.heatmap(
             artifacts["cm_df"],
             annot=True,
             fmt="d",
             cmap=HEARTH_SEQUENTIAL_CMAP,
             cbar=False,
-            linewidths=0.8,
+            linewidths=0.9,
             linecolor=HEARTH_PAPER,
             annot_kws={"size": 12, "weight": "bold"},
             ax=ax,
         )
-        ax.set_title("Confusion Matrix — Held-Out Test Set", fontsize=11.5, pad=10)
+        ax.set_title("Confusion Matrix — Held-Out Test Set")
         ax.set_xlabel("Predicted Class")
         ax.set_ylabel("Actual Class")
-        ax.tick_params(axis="x", rotation=12)
+        ax.tick_params(axis="x", rotation=10)
         ax.tick_params(axis="y", rotation=0)
         fig.tight_layout()
         st.pyplot(fig, width="stretch")
@@ -1295,32 +1276,30 @@ rather than an artificially inflated score.
         report_display["support"] = report_display["support"].astype(int)
         st.dataframe(report_display, width="stretch")
         st.caption(
-            "The model detects fast-adopted cats with `67.51%` recall (`F1 = 0.6538`) and "
-            "slow/unadopted cats with `52.50%` recall (`F1 = 0.5467`)."
+            "Recall is `67.51%` (`F1 = 0.6538`) for Fast adoptions and `52.50%` (`F1 = 0.5467`) "
+            "for Slow / Not Adopted listings."
         )
 
 # ===========================================================================
 # TAB 6 - MAKE A PREDICTION
 # ===========================================================================
 with tab6:
-    st.header("Make a Live Adoption Speed Prediction")
+    st.header("Live Adoption Speed Prediction")
     st.markdown(
-        "Enter the attributes of a cat listing below and click **Predict Adoption Speed** to run "
-        "the exact training-fitted scikit-learn `Pipeline` on your input."
+        "Configure a cat listing below and submit to run the exact training-fitted scikit-learn `Pipeline`."
     )
 
-    pred_form_col, pred_res_col = st.columns([2, 1])
+    pred_form_col, pred_res_col = st.columns([1.85, 1.15])
 
-    # Helper to order selectbox options by descending frequency (most realistic default first)
     def _ordered_options(col_name: str) -> List[str]:
         return df[col_name].value_counts().index.tolist()
 
     with pred_form_col:
         with st.form("cat_prediction_form"):
-            st.subheader("Cat Listing Attributes")
-
-            f_row1_c1, f_row1_c2, f_row1_c3 = st.columns(3)
-            with f_row1_c1:
+            # Group 1: Cat Profile (6 fields -> 2 complete rows x 3 columns)
+            st.markdown("**Cat Profile**")
+            p_r1_c1, p_r1_c2, p_r1_c3 = st.columns(3)
+            with p_r1_c1:
                 age_input = st.slider(
                     "Age (months)",
                     min_value=0,
@@ -1328,7 +1307,45 @@ with tab6:
                     value=int(df["Age"].median()),
                     help="Cat age in months (dataset median = 3 months).",
                 )
-            with f_row1_c2:
+            with p_r1_c2:
+                breed_input = st.selectbox(
+                    "Primary Breed (Breed1)",
+                    options=_ordered_options("Breed1"),
+                    index=0,
+                )
+            with p_r1_c3:
+                color_input = st.selectbox(
+                    "Primary Color (Color1)",
+                    options=_ordered_options("Color1"),
+                    index=0,
+                )
+
+            p_r2_c1, p_r2_c2, p_r2_c3 = st.columns(3)
+            with p_r2_c1:
+                gender_input = st.selectbox(
+                    "Gender",
+                    options=_ordered_options("Gender"),
+                    index=0,
+                )
+            with p_r2_c2:
+                maturity_input = st.selectbox(
+                    "Maturity Size",
+                    options=_ordered_options("MaturitySize"),
+                    index=0,
+                )
+            with p_r2_c3:
+                fur_input = st.selectbox(
+                    "Fur Length",
+                    options=_ordered_options("FurLength"),
+                    index=0,
+                )
+
+            st.divider()
+
+            # Group 2: Listing & Media (4 fields -> 2 complete rows x 2 columns)
+            st.markdown("**Listing & Media**")
+            l_r1_c1, l_r1_c2 = st.columns(2)
+            with l_r1_c1:
                 photo_input = st.slider(
                     "Number of Photos (PhotoAmt)",
                     min_value=0,
@@ -1336,7 +1353,17 @@ with tab6:
                     value=int(df["PhotoAmt"].median()),
                     help="Number of listing photos uploaded (dataset median = 3).",
                 )
-            with f_row1_c3:
+            with l_r1_c2:
+                video_input = st.slider(
+                    "Number of Videos (VideoAmt)",
+                    min_value=0,
+                    max_value=6,
+                    value=int(df["VideoAmt"].median()),
+                    help="Number of listing videos uploaded (median = 0).",
+                )
+
+            l_r2_c1, l_r2_c2 = st.columns(2)
+            with l_r2_c1:
                 fee_input = st.number_input(
                     "Adoption Fee (MYR)",
                     min_value=0,
@@ -1345,9 +1372,7 @@ with tab6:
                     step=10,
                     help="Adoption fee in Malaysian Ringgit (0 = free adoption).",
                 )
-
-            f_row2_c1, f_row2_c2, f_row2_c3 = st.columns(3)
-            with f_row2_c1:
+            with l_r2_c2:
                 quantity_input = st.slider(
                     "Cats in Listing (Quantity)",
                     min_value=1,
@@ -1355,69 +1380,33 @@ with tab6:
                     value=int(df["Quantity"].median()),
                     help="Number of cats represented in the listing (median = 1).",
                 )
-            with f_row2_c2:
-                video_input = st.slider(
-                    "Number of Videos (VideoAmt)",
-                    min_value=0,
-                    max_value=6,
-                    value=int(df["VideoAmt"].median()),
-                    help="Number of listing videos uploaded (median = 0).",
-                )
-            with f_row2_c3:
-                breed_input = st.selectbox(
-                    "Primary Breed (Breed1)",
-                    options=_ordered_options("Breed1"),
-                    index=0,
-                )
 
-            f_row3_c1, f_row3_c2, f_row3_c3 = st.columns(3)
-            with f_row3_c1:
-                color_input = st.selectbox(
-                    "Primary Color (Color1)",
-                    options=_ordered_options("Color1"),
-                    index=0,
-                )
-            with f_row3_c2:
-                gender_input = st.selectbox(
-                    "Gender",
-                    options=_ordered_options("Gender"),
-                    index=0,
-                )
-            with f_row3_c3:
-                maturity_input = st.selectbox(
-                    "Maturity Size",
-                    options=_ordered_options("MaturitySize"),
-                    index=0,
-                )
+            st.divider()
 
-            f_row4_c1, f_row4_c2, f_row4_c3 = st.columns(3)
-            with f_row4_c1:
-                fur_input = st.selectbox(
-                    "Fur Length",
-                    options=_ordered_options("FurLength"),
-                    index=0,
-                )
-            with f_row4_c2:
+            # Group 3: Medical & Health Status (4 fields -> 2 complete rows x 2 columns)
+            st.markdown("**Medical & Health Status**")
+            m_r1_c1, m_r1_c2 = st.columns(2)
+            with m_r1_c1:
                 vaccinated_input = st.selectbox(
                     "Vaccinated",
                     options=_ordered_options("Vaccinated"),
                     index=0,
                 )
-            with f_row4_c3:
+            with m_r1_c2:
                 dewormed_input = st.selectbox(
                     "Dewormed",
                     options=_ordered_options("Dewormed"),
                     index=0,
                 )
 
-            f_row5_c1, f_row5_c2, _ = st.columns(3)
-            with f_row5_c1:
+            m_r2_c1, m_r2_c2 = st.columns(2)
+            with m_r2_c1:
                 sterilized_input = st.selectbox(
                     "Sterilized",
                     options=_ordered_options("Sterilized"),
                     index=0,
                 )
-            with f_row5_c2:
+            with m_r2_c2:
                 health_input = st.selectbox(
                     "Health Condition",
                     options=_ordered_options("Health"),
@@ -1431,94 +1420,88 @@ with tab6:
             )
 
     with pred_res_col:
-        st.subheader("Model Reliability")
-        rel_c1, rel_c2 = st.columns(2)
-        rel_c1.metric("Test Accuracy", f"{test_acc * 100:.2f}%")
-        rel_c2.metric("Test Error Rate", f"{test_err * 100:.2f}%")
-        st.caption(
-            "Random Forest (200 trees) evaluated on 1,373 held-out test listings "
-            "(vs 54.92% majority baseline)."
-        )
-
-        st.divider()
-        st.subheader("Prediction Result")
-
-        if submitted:
-            user_input_df = pd.DataFrame(
-                [
-                    {
-                        "Age": age_input,
-                        "Fee": fee_input,
-                        "PhotoAmt": photo_input,
-                        "VideoAmt": video_input,
-                        "Quantity": quantity_input,
-                        "Breed1": breed_input,
-                        "Color1": color_input,
-                        "Gender": gender_input,
-                        "MaturitySize": maturity_input,
-                        "FurLength": fur_input,
-                        "Vaccinated": vaccinated_input,
-                        "Dewormed": dewormed_input,
-                        "Sterilized": sterilized_input,
-                        "Health": health_input,
-                    }
-                ]
-            )[FEATURE_COLS]
-
-            # Pass directly into the exact same training-fitted Pipeline
-            pred_label = str(model_pipeline.predict(user_input_df)[0])
-            pred_probs = model_pipeline.predict_proba(user_input_df)[0]
-            pipeline_classes = list(model_pipeline.classes_)
-            prob_map = {
-                cls_name: float(prob)
-                for cls_name, prob in zip(pipeline_classes, pred_probs)
-            }
-
-            if pred_label == CLASS_FAST:
-                st.success(f"**Predicted Class:** {pred_label}")
-            else:
-                st.warning(f"**Predicted Class:** {pred_label}")
-
-            st.markdown("**Estimated Class Probabilities**")
-            for cls_name in CLASS_ORDER:
-                p_val = prob_map.get(cls_name, 0.0)
-                st.write(f"**{cls_name}:** `{p_val * 100:.1f}%`")
-                st.progress(min(max(p_val, 0.0), 1.0))
-
-            fig, ax = plt.subplots(figsize=(4.8, 2.3))
-            probs_ordered = [prob_map.get(c, 0.0) * 100 for c in CLASS_ORDER]
-            bars = ax.barh(
-                CLASS_ORDER[::-1],
-                probs_ordered[::-1],
-                color=[CLASS_PALETTE[c] for c in CLASS_ORDER[::-1]],
-                height=0.5,
-                edgecolor=HEARTH_INK,
-                linewidth=0.6,
-            )
-            for bar, p_pct in zip(bars, probs_ordered[::-1]):
-                ax.text(
-                    min(p_pct + 2, 96),
-                    bar.get_y() + bar.get_height() / 2,
-                    f"{p_pct:.1f}%",
-                    va="center",
-                    ha="left",
-                    fontsize=9,
-                    fontweight="bold",
-                )
-            ax.set_xlim(0, 112)
-            ax.set_xlabel("Probability (%)")
-            ax.set_title("Predicted Outcome Probabilities", fontsize=10, pad=6)
-            fig.tight_layout()
-            st.pyplot(fig, width="stretch")
-            plt.close(fig)
-
+        with st.container(border=True):
+            st.markdown("**Model Reliability**")
+            rel_c1, rel_c2 = st.columns(2)
+            rel_c1.metric("Test Accuracy", f"{test_acc * 100:.2f}%")
+            rel_c2.metric("Test Error Rate", f"{test_err * 100:.2f}%")
             st.caption(
-                "Pre-processing applied: your 1-row input passed directly through the exact "
-                "training-fitted `ColumnTransformer` (`SimpleImputer` + `OneHotEncoder`) inside "
-                "`model_pipeline` before prediction."
+                f"Random Forest (200 trees) on {artifacts['test_rows']:,} held-out test listings "
+                f"(baseline: {majority_base * 100:.2f}%)."
             )
-        else:
-            st.info(
-                "Adjust the cat listing attributes on the left and click **Predict Adoption Speed** "
-                "to see the predicted class and probability breakdown."
-            )
+
+        with st.container(border=True):
+            st.markdown("**Prediction Result**")
+
+            if submitted:
+                user_input_df = pd.DataFrame(
+                    [
+                        {
+                            "Age": age_input,
+                            "Fee": fee_input,
+                            "PhotoAmt": photo_input,
+                            "VideoAmt": video_input,
+                            "Quantity": quantity_input,
+                            "Breed1": breed_input,
+                            "Color1": color_input,
+                            "Gender": gender_input,
+                            "MaturitySize": maturity_input,
+                            "FurLength": fur_input,
+                            "Vaccinated": vaccinated_input,
+                            "Dewormed": dewormed_input,
+                            "Sterilized": sterilized_input,
+                            "Health": health_input,
+                        }
+                    ]
+                )[FEATURE_COLS]
+
+                # Pass directly into the exact same training-fitted Pipeline
+                pred_label = str(model_pipeline.predict(user_input_df)[0])
+                pred_probs = model_pipeline.predict_proba(user_input_df)[0]
+                pipeline_classes = list(model_pipeline.classes_)
+                prob_map = {
+                    cls_name: float(prob)
+                    for cls_name, prob in zip(pipeline_classes, pred_probs)
+                }
+
+                if pred_label == CLASS_FAST:
+                    st.success(f"**Predicted Class:** {pred_label}")
+                else:
+                    st.warning(f"**Predicted Class:** {pred_label}")
+
+                fig, ax = plt.subplots(figsize=(4.8, 2.2))
+                probs_ordered = [prob_map.get(c, 0.0) * 100 for c in CLASS_ORDER]
+                bars = ax.barh(
+                    CLASS_ORDER[::-1],
+                    probs_ordered[::-1],
+                    color=[CLASS_PALETTE[c] for c in CLASS_ORDER[::-1]],
+                    height=0.48,
+                    edgecolor=HEARTH_PAPER,
+                    linewidth=0.7,
+                )
+                for bar, p_pct in zip(bars, probs_ordered[::-1]):
+                    ax.text(
+                        min(p_pct + 2, 95),
+                        bar.get_y() + bar.get_height() / 2,
+                        f"{p_pct:.1f}%",
+                        va="center",
+                        ha="left",
+                        fontsize=9.5,
+                        fontweight="bold",
+                    )
+                ax.set_xlim(0, 112)
+                ax.set_xlabel("Estimated Probability (%)")
+                ax.set_title("Class Probabilities", fontsize=10.5)
+                fig.tight_layout()
+                st.pyplot(fig, width="stretch")
+                plt.close(fig)
+
+                st.caption(
+                    "Your 1-row input passed through the exact training-fitted `ColumnTransformer` "
+                    "(`SimpleImputer` + `OneHotEncoder`) inside `model_pipeline`."
+                )
+            else:
+                st.markdown(
+                    "Adjust the cat listing attributes on the left and click **Predict Adoption Speed** "
+                    "to view the predicted class and probability breakdown."
+                )
