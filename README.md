@@ -14,14 +14,14 @@ Animal shelters, foster networks, and volunteer rescue organizations continuousl
 
 This interactive Streamlit application walks through a complete, **leakage-free binary classification workflow** predicting **`AdoptedWithin30Days`** (`"Fast (<=30 Days)"` vs. `"Slow / Not Adopted (>30 Days)"`) across **6,861 rescued cat listings** from Malaysia's leading pet adoption platform, PetFinder.my. Shelters, rescue volunteers, and adoption platforms can use these insights and live predictions to spot cats at higher risk of long stays and target practical interventions—such as uploading additional photos, clarifying vaccination/sterilization records, or promoting older cats in adoption campaigns.
 
-### Application Structure (6 Guided Workflow Steps + Persistent Sidebar)
-- **Sidebar:** Interactive **Workflow Steps** navigation (`1. Overview` through `6. Make a Prediction`) plus a persistent **Model Summary** card (Algorithm, 80/20 Stratified Split, Test Accuracy, Test Error Rate, Majority-Class Baseline). Each step also ends with a synchronized `Previous` / `Next` footer bar.
+### Application Structure (6 Guided Pages + Minimal Sidebar)
+- **Top Navigation & Minimal Sidebar:** Native sticky top navigation bar (`st.navigation(..., position="top")`) linking all 6 pages (`Overview`, `Visualizations`, `Pre-processing`, `Feature Importance`, `Model`, `Prediction`), synchronized with bottom `Previous` / `Next` controls (`st.switch_page`). The minimal sidebar stays uncluttered and displays the persistent **Model Summary** card (Algorithm, 80/20 Stratified Split, Test Accuracy, Test Error Rate, Majority-Class Baseline).
 - **Step 1 — Overview:** Problem relevance, source citation, row/target/predictor definitions, top KPI strip, interactive data preview, schema/dtypes, `describe()` summary, and class balance table + bar chart.
 - **Step 2 — Visualizations:** Three isolated `@st.fragment` interactive charts—Scatter Plot, Histogram, and Class-Comparison Box Plot—each paired with dynamic 2–4 sentence data-grounded observations.
 - **Step 3 — Pre-processing:** Missing-value and `"Not Sure"` medical-uncertainty audit, lower-triangle numeric Pearson correlation heatmap, aligned Before-vs-After `OneHotEncoder` preview, fixed veterinary life-stage `Age` discretization, mandatory **Scale Check & Normalization Decision**, and Data Leakage Safeguards.
 - **Step 4 — Feature Importance:** Training-set-only Random Forest Gini importances (horizontal bar chart + sorted table + Top-15 one-hot expander), domain interpretation, honest Full-14 vs. Top-8 feature selection comparison, and rationale for not applying PCA.
 - **Step 5 — Model:** Leakage-free `Pipeline` architecture, Random Forest vs. kNN rationale, held-out Test Accuracy & Test Error Rate beside the model summary, Confusion Matrix heatmap, and Classification Report.
-- **Step 6 — Make a Prediction:** Isolated `@st.fragment` prediction workspace featuring 3 one-click Quick Presets (*Young Kitten*, *Senior · 0 Photos*, *Reset Defaults*), a compact 14-feature `st.form`, instant live prediction + class probability chart at the top right, and a persistent **Model Reliability** strip directly beneath it.
+- **Step 6 — Prediction:** Isolated `@st.fragment` prediction workspace featuring 3 one-click Quick Presets (*Young Kitten*, *Senior · 0 Photos*, *Reset Defaults*), a compact 14-feature `st.form`, instant live prediction + class probability chart at the top right, and a persistent **Model Reliability** strip directly beneath it.
 
 ---
 
@@ -98,7 +98,7 @@ pds-streamlit-0515230005/
 
 1. **Dataset:** PetFinder.my (2019). *PetFinder.my Adoption Prediction* [Dataset]. Kaggle. Available at: https://www.kaggle.com/c/petfinder-adoption-prediction (used for academic, non-commercial coursework in accordance with competition/dataset rules).
 2. **Scikit-learn:** Pedregosa, F., et al. (2011). *Scikit-learn: Machine Learning in Python*, JMLR 12, pp. 2825–2830. Official documentation for `Pipeline`, `ColumnTransformer`, `SimpleImputer`, `OneHotEncoder`, and `RandomForestClassifier`: https://scikit-learn.org/stable/
-3. **Streamlit:** Streamlit Inc. *Streamlit Documentation* (`st.sidebar`, `st.columns`, `st.container`, `st.form`, `st.fragment`, `st.cache_data`, `st.cache_resource`, `AppTest`): https://docs.streamlit.io/
+3. **Streamlit:** Streamlit Inc. *Streamlit Documentation* (`st.navigation`, `st.Page`, `st.switch_page`, `st.sidebar`, `st.columns`, `st.container`, `st.form`, `st.fragment`, `st.cache_data`, `st.cache_resource`, `AppTest`): https://docs.streamlit.io/
 4. **Pandas:** The pandas development team. *pandas Documentation*: https://pandas.pydata.org/docs/
 5. **Matplotlib:** Hunter, J. D. (2007). *Matplotlib: A 2D Graphics Environment*, Computing in Science & Engineering, 9(3), 90–95. Official documentation: https://matplotlib.org/stable/
 6. **Seaborn:** Waskom, M. L. (2021). *seaborn: statistical data visualization*, Journal of Open Source Software, 6(60), 3021. Official documentation: https://seaborn.pydata.org/
@@ -112,11 +112,11 @@ In accordance with the course Academic Integrity Policy, the use of generative A
 - **AI Tools Used:** Google Gemini / Antigravity coding assistant.
 - **Parts Assisted:**
   - Drafting the reproducible raw-to-clean data preparation script (`prepare_data.py`).
-  - Scaffolding and iteratively refining the 6-step Streamlit application (`app.py`), sidebar navigation, `@st.fragment` chart/prediction isolation, HearthCode Ember Light theme config (`.streamlit/config.toml`), and interactive `st.form` prediction workspace.
+  - Scaffolding and iteratively refining the 6-page Streamlit application (`app.py`), native top navigation (`st.navigation(..., position="top")`), minimal Model Summary sidebar, `@st.fragment` chart/prediction isolation, HearthCode Ember Light theme config (`.streamlit/config.toml`), and interactive `st.form` prediction workspace.
   - Generating Matplotlib/Seaborn visualization templates and automated `streamlit.testing.v1.AppTest` verification scripts.
   - Organizing `README.md` structure and `.gitignore` rules.
 - **How the Student Checked & Validated All Outputs:**
   - Directly verified raw CSV row counts, cat subset filtering (`6,861` rows), breed/color mappings, class balance (`54.92%` vs. `45.08%`), and `"Not Sure"` uncertainty counts in the terminal before building the app.
   - Audited the scikit-learn `Pipeline` and `train_test_split` order to ensure every data-dependent transformation (`SimpleImputer`, `OneHotEncoder`, and `RandomForestClassifier` feature importances) is fitted strictly on `X_train, y_train` with zero data leakage.
-  - Executed automated headless `AppTest` checks covering all 6 steps (sidebar + bottom navigation), Step 2 isolated fragment controls, and Step 6 Quick Preset + custom form predictions to confirm zero runtime exceptions, zero Streamlit errors, and zero deprecation warnings.
+  - Executed automated headless `AppTest` checks covering all 6 pages (`st.navigation` + bottom `st.switch_page` navigation), Step 2 isolated fragment controls, and Step 6 Quick Preset + custom form predictions to confirm zero runtime exceptions, zero Streamlit errors, and zero deprecation warnings.
   - Reviewed all code, explanations, and interpretations to ensure full personal understanding and verified the live UI locally via `streamlit run app.py` and online on Streamlit Community Cloud.
