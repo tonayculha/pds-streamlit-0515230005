@@ -37,12 +37,14 @@ This interactive Streamlit application walks through a complete, **leakage-free 
     - `Slow / Not Adopted (>30 Days)` (`AdoptionSpeed` in `{3, 4}`): **3,093 listings (45.08%)**
 - **Data Quality:** `0` literal `NaN` values; semantic uncertainty appears as `"Not Sure"` in `Sterilized` (`10.17%`), `Vaccinated` (`9.63%`), and `Dewormed` (`8.98%`).
 
-### Leakage-Free Modeling Results (`scikit-learn==1.6.1`)
+### Leakage-Free Modeling Results
 - **Split:** Stratified 80/20 split (`random_state=42`) → `5,488` train / `1,373` test listings.
 - **Pipeline:** `ColumnTransformer` (`SimpleImputer` + `OneHotEncoder(handle_unknown="ignore")`) + `RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)`, fitted **strictly on `X_train, y_train`** (no scaling needed for tree-based models, per Step 3 Scale Check).
 - **Majority-Class Baseline:** `54.92%`
-- **Test Accuracy:** **`60.74%`** (`+5.82` percentage points over majority baseline)
-- **Test Error Rate (`1 - accuracy`):** **`39.26%`**
+- **Live Deployed App (Streamlit Community Cloud, latest `scikit-learn`):**
+  - **Test Accuracy:** **`61.25%`** (`+6.33` percentage points over majority baseline)
+  - **Test Error Rate (`1 - accuracy`):** **`38.75%`**
+- **Local Verification (`scikit-learn 1.6.1` on Python 3.9):** **`60.74%`** Test Accuracy / **`39.26%`** Test Error Rate (`+5.82` pp over baseline; the 7-row difference out of 1,373 test listings reflects minor `RandomForestClassifier` internal differences across `scikit-learn` releases).
 - **Top Training-Set Predictors:** `PhotoAmt` (`19.58%`) and `Age` (`18.84%`) jointly account for `38.4%` of aggregated Random Forest feature importance.
 
 ---
