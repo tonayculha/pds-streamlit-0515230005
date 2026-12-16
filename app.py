@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import streamlit as st
+import streamlit.components.v1 as components
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
@@ -339,8 +340,52 @@ def train_and_evaluate(path_str: str) -> Dict[str, object]:
 # Navigation Helpers (Session-State Guided Workflow)
 # ---------------------------------------------------------------------------
 def _set_step(step_name: str) -> None:
-    """Update the active workflow step in session state."""
+    """Update the active workflow step and queue a scroll-to-top on rerun."""
     st.session_state["active_step"] = step_name
+    st.session_state["scroll_to_top_trigger"] = (
+        st.session_state.get("scroll_to_top_trigger", 0) + 1
+    )
+    st.session_state["pending_scroll_top"] = True
+
+
+def _run_pending_scroll_to_top() -> None:
+    """Scroll Streamlit's viewport to (0, 0) once after a step change."""
+    if not st.session_state.get("pending_scroll_top", False):
+        return
+    trigger_id = st.session_state.get("scroll_to_top_trigger", 0)
+    st.session_state["pending_scroll_top"] = False
+    components.html(
+        f"""
+        <!-- scroll-to-top-{trigger_id} -->
+        <script>
+        (function() {{
+            function scrollTopNow() {{
+                try {{
+                    const win = window.parent;
+                    const doc = win.document;
+                    win.scrollTo(0, 0);
+                    if (doc.documentElement) doc.documentElement.scrollTop = 0;
+                    if (doc.body) doc.body.scrollTop = 0;
+                    const selectors = [
+                        '[data-testid="stAppViewContainer"]',
+                        '[data-testid="stMain"]',
+                        'section.main',
+                        '.main'
+                    ];
+                    selectors.forEach(function(sel) {{
+                        const el = doc.querySelector(sel);
+                        if (el) el.scrollTo(0, 0);
+                    }});
+                }} catch (e) {{}}
+            }}
+            scrollTopNow();
+            window.requestAnimationFrame(scrollTopNow);
+            setTimeout(scrollTopNow, 50);
+        }})();
+        </script>
+        """,
+        height=0,
+    )
 
 
 def _render_step_footer(step_idx: int) -> None:
@@ -580,10 +625,10 @@ with st.sidebar:
     tracker_lines = []
     for idx, step_name in enumerate(STEPS):
         if idx == active_idx:
-            tracker_lines.append(f"**→ {idx + 1}. {step_name}**")
+            tracker_lines.append(f"{idx + 1}. **{step_name}** *(Current)*")
         else:
             tracker_lines.append(f"{idx + 1}. {step_name}")
-    st.markdown("  \n".join(tracker_lines))
+    st.markdown("\n".join(tracker_lines))
     st.caption(
         "All imputers and encoders fit strictly on `X_train` inside one scikit-learn `Pipeline`."
     )
@@ -1647,3 +1692,6 @@ elif active_step == "Prediction":
                 )
 
     _render_step_footer(5)
+
+# Execute zero-height scroll-to-top once whenever a step transition occurred
+_run_pending_scroll_to_top()
